@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import CollegeGroupsHub from '../components/CollegeGroupsHub';
 
 interface Institute {
   id: number;
@@ -8,8 +9,8 @@ interface Institute {
   board?: string;
   mobile?: string;
   email?: string;
-  image_url?: string; // Used for LOGO
-  background_url?: string; // Used for CAMPUS BACKGROUND
+  image_url?: string;
+  background_url?: string;
   admin_id?: string;
   admin_code?: string;
   admin_username?: string;
@@ -27,6 +28,10 @@ export default function CampusHome() {
   const [joining, setJoining] = useState(false);
 
   const [activeModal, setActiveModal] = useState<'admin' | 'teacher' | 'student' | null>(null);
+  const [showGroupsHub, setShowGroupsHub] = useState(false);
+
+  // PWA Install Prompt State
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   const [loginUserOrId, setLoginUserOrId] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -34,6 +39,25 @@ export default function CampusHome() {
   const [teacherPassInput, setTeacherPassInput] = useState('');
   const [studentNameInput, setStudentNameInput] = useState('');
   const [studentUniqueIdInput, setStudentUniqueIdInput] = useState('');
+
+  // Listen for Mobile/Desktop App Install Event
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
 
   useEffect(() => {
     const fetchInstituteDetails = async () => {
@@ -140,43 +164,66 @@ export default function CampusHome() {
   if (loading) return <div className="flex justify-center items-center h-screen bg-[#fdfbf7] text-indigo-900 font-extrabold text-xl animate-pulse">Loading Digital Campus...</div>;
   if (!institute) return <div className="text-center py-20 bg-[#fdfbf7] min-h-screen"><h2>Institute Not Found 🏚️</h2></div>;
 
+  // Show College Groups Hub when 4th card is clicked
+  if (showGroupsHub) {
+    return (
+      <CollegeGroupsHub
+        institute={institute}
+        onBackToPortal={() => setShowGroupsHub(false)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 relative overflow-x-hidden font-sans">
 
       {/* 🏫 CAMPUS HERO SECTION (Dynamic Background) */}
-      <div 
-        className="relative pt-12 pb-32 px-4 border-b-[6px] border-indigo-950 bg-cover bg-center"
+      <div
+        className="relative pt-10 pb-28 sm:pt-12 sm:pb-32 px-4 border-b-[6px] border-indigo-950 bg-cover bg-center"
         style={{
-          backgroundImage: institute.background_url 
-            ? `linear-gradient(to bottom, rgba(15, 23, 42, 0.75), rgba(15, 23, 42, 0.95)), url('${institute.background_url}')` 
+          backgroundImage: institute.background_url
+            ? `linear-gradient(to bottom, rgba(15, 23, 42, 0.75), rgba(15, 23, 42, 0.95)), url('${institute.background_url}')`
             : 'linear-gradient(to right, #1e3a8a, #312e81)'
         }}
       >
-        <div className="max-w-5xl mx-auto relative z-10 text-center">
-          <button onClick={() => navigate('/onboarding')} className="absolute -top-6 left-0 text-white/80 hover:text-white font-bold text-sm flex items-center gap-1 transition-transform hover:-translate-x-1">
-            ← Back to Main Gate
-          </button>
-          
-          <div className="flex flex-col items-center gap-4 mt-8">
+        <div className="max-w-6xl mx-auto relative z-10 text-center">
+          <div className="flex items-center justify-between mb-4">
+            <button
+              onClick={() => navigate('/onboarding')}
+              className="text-white/80 hover:text-white font-bold text-xs sm:text-sm flex items-center gap-1 transition-transform hover:-translate-x-1"
+            >
+              ← Back to Main Gate
+            </button>
+
+            {deferredPrompt && (
+              <button
+                onClick={handleInstallApp}
+                className="bg-white/15 hover:bg-white/25 text-white border border-white/30 backdrop-blur-sm text-xs font-bold px-3.5 py-1.5 rounded-full transition"
+              >
+                📲 Install App
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col items-center gap-4 mt-4">
             <div className="relative">
-              {/* Dynamic Logo Image */}
               {institute.image_url ? (
-                <img src={institute.image_url} alt="Logo" className="w-32 h-32 rounded-full object-cover border-[6px] border-white shadow-xl z-10 relative bg-white" />
+                <img src={institute.image_url} alt="Logo" className="w-24 h-24 sm:w-32 sm:h-32 rounded-full object-cover border-[5px] border-white shadow-xl z-10 relative bg-white" />
               ) : (
-                <div className="w-32 h-32 rounded-full bg-white text-indigo-900 flex items-center justify-center font-black text-5xl shadow-xl border-[6px] border-indigo-100 z-10 relative">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-white text-indigo-900 flex items-center justify-center font-black text-4xl sm:text-5xl shadow-xl border-[5px] border-indigo-100 z-10 relative">
                   {institute.name[0]}
                 </div>
               )}
             </div>
 
-            <div className="mt-2">
-              <span className="bg-emerald-500/20 text-emerald-300 text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-wider shadow-sm border border-emerald-400/30 backdrop-blur-sm">
+            <div className="mt-1">
+              <span className="bg-emerald-500/20 text-emerald-300 text-[11px] sm:text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-wider shadow-sm border border-emerald-400/30 backdrop-blur-sm">
                 🏫 Verified Digital Campus
               </span>
-              <h1 className="text-4xl md:text-5xl font-black text-white mt-5 tracking-tight drop-shadow-md">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white mt-4 tracking-tight drop-shadow-md">
                 {institute.name}
               </h1>
-              <p className="text-indigo-200 mt-3 font-medium text-lg max-w-xl mx-auto">
+              <p className="text-indigo-200 mt-2 font-medium text-sm sm:text-lg max-w-xl mx-auto">
                 Welcome to your secure digital campus. Choose your identity to step inside!
               </p>
             </div>
@@ -184,88 +231,99 @@ export default function CampusHome() {
         </div>
       </div>
 
-      {/* 🚀 INTERACTIVE ROLE CARDS */}
-      <div className="max-w-5xl mx-auto px-4 -mt-16 relative z-20">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* STUDENT CARD */}
-          <div 
+      {/* 🚀 INTERACTIVE ROLE CARDS (Mobile Friendly 4-Card Grid) */}
+      <div className="max-w-6xl mx-auto px-4 -mt-16 relative z-20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+          {/* 1. STUDENT CARD */}
+          <div
             onClick={() => setActiveModal('student')}
-            className="group cursor-pointer bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-blue-400 hover:-translate-y-2 transition-all duration-300 flex flex-col items-center text-center"
+            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-blue-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
           >
-            <div className="w-20 h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
               🎒
             </div>
-            <h3 className="text-2xl font-black text-slate-800">Student</h3>
-            <p className="text-slate-500 text-sm mt-2 font-medium">Access your classes, marks, and attendance records.</p>
-            <span className="mt-6 text-blue-600 font-extrabold text-sm bg-blue-50 px-5 py-2.5 rounded-full group-hover:bg-blue-600 group-hover:text-white transition-colors">
+            <h3 className="text-xl sm:text-2xl font-black text-slate-800">Student</h3>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Access your classes, marks, and attendance records.</p>
+            <span className="mt-5 text-blue-600 font-extrabold text-xs sm:text-sm bg-blue-50 px-5 py-2.5 rounded-full group-hover:bg-blue-600 group-hover:text-white transition-colors">
               Enter Portal →
             </span>
           </div>
 
-          {/* TEACHER CARD */}
-          <div 
+          {/* 2. TEACHER CARD */}
+          <div
             onClick={() => setActiveModal('teacher')}
-            className="group cursor-pointer bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-emerald-400 hover:-translate-y-2 transition-all duration-300 flex flex-col items-center text-center"
+            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-emerald-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
           >
-            <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
               👩‍🏫
             </div>
-            <h3 className="text-2xl font-black text-slate-800">Faculty</h3>
-            <p className="text-slate-500 text-sm mt-2 font-medium">Manage period attendance, student results & notices.</p>
-            <span className="mt-6 text-emerald-600 font-extrabold text-sm bg-emerald-50 px-5 py-2.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+            <h3 className="text-xl sm:text-2xl font-black text-slate-800">Faculty</h3>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Manage period attendance, student results & notices.</p>
+            <span className="mt-5 text-emerald-600 font-extrabold text-xs sm:text-sm bg-emerald-50 px-5 py-2.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors">
               Enter Staff Room →
             </span>
           </div>
 
-          {/* ADMIN CARD */}
-          <div 
+          {/* 3. ADMIN CARD */}
+          <div
             onClick={handleAdminButtonClick}
-            className="group cursor-pointer bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-amber-400 hover:-translate-y-2 transition-all duration-300 flex flex-col items-center text-center"
+            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-amber-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
           >
-            <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
               💼
             </div>
-            <h3 className="text-2xl font-black text-slate-800">Admin</h3>
-            <p className="text-slate-500 text-sm mt-2 font-medium">Control and monitor the entire campus ecosystem.</p>
-            <span className="mt-6 text-amber-600 font-extrabold text-sm bg-amber-50 px-5 py-2.5 rounded-full group-hover:bg-amber-600 group-hover:text-white transition-colors">
+            <h3 className="text-xl sm:text-2xl font-black text-slate-800">Admin</h3>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Control and monitor the entire campus ecosystem.</p>
+            <span className="mt-5 text-amber-600 font-extrabold text-xs sm:text-sm bg-amber-50 px-5 py-2.5 rounded-full group-hover:bg-amber-600 group-hover:text-white transition-colors">
               Enter Office →
+            </span>
+          </div>
+
+          {/* 4. COLLEGE GROUPS CARD */}
+          <div
+            onClick={() => setShowGroupsHub(true)}
+            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-indigo-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
+          >
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+              💬
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black text-slate-800">College Groups</h3>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Join class groups for PDFs, notes, images & discussions.</p>
+            <span className="mt-5 text-indigo-600 font-extrabold text-xs sm:text-sm bg-indigo-50 px-5 py-2.5 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+              Enter Groups →
             </span>
           </div>
 
         </div>
       </div>
 
-      {/* 📖 ABOUT & CONTACT SECTION (Restored to detailed version) */}
-      <div className="max-w-5xl mx-auto mt-16 mb-20 px-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          
-          {/* About Institute */}
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+      {/* 📖 ABOUT & CONTACT SECTION */}
+      <div className="max-w-6xl mx-auto mt-12 sm:mt-16 mb-20 px-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
             <h2 className="text-xl font-black text-slate-800 border-b border-slate-100 pb-3 mb-4">About the Institute</h2>
-            <p className="text-slate-600 leading-relaxed font-medium">
-              Welcome to the official digital campus of <strong>{institute.name}</strong>. 
-              Affiliated with <strong>{institute.board || 'a recognized education board'}</strong>, our institution is dedicated to academic excellence, innovation, and holistic student development. 
-              <br/><br/>
+            <p className="text-slate-600 leading-relaxed font-medium text-sm sm:text-base">
+              Welcome to the official digital campus of <strong>{institute.name}</strong>.
+              Affiliated with <strong>{institute.board || 'a recognized education board'}</strong>, our institution is dedicated to academic excellence, innovation, and holistic student development.
+              <br /><br />
               Our portal provides a secure, real-time connected ecosystem for our students, faculty, and administrators to thrive and manage daily operations efficiently.
             </p>
           </div>
 
-          {/* Contact Details */}
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
             <h2 className="text-xl font-black text-slate-800 border-b border-slate-100 pb-3 mb-4">Contact & Official Details</h2>
             <div className="space-y-4">
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-center">
                 <p className="text-slate-400 text-xs font-bold uppercase mb-1">Official Email ID</p>
-                <p className="font-bold text-slate-800 break-all text-lg">{institute.email || 'Not Provided'}</p>
+                <p className="font-bold text-slate-800 break-all text-base sm:text-lg">{institute.email || 'Not Provided'}</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-center">
                 <p className="text-slate-400 text-xs font-bold uppercase mb-1">Helpline / Mobile</p>
-                <p className="font-bold text-slate-800 text-lg">{institute.mobile || 'Not Provided'}</p>
+                <p className="font-bold text-slate-800 text-base sm:text-lg">{institute.mobile || 'Not Provided'}</p>
               </div>
             </div>
           </div>
-
         </div>
       </div>
 

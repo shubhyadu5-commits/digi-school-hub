@@ -70,9 +70,7 @@ export default function Footer() {
       {/* Hidden div for Google Translate widget */}
       <div id="google_translate_element" style={{ display: 'none' }}></div>
 
-      {/* ================================================================= */}
-      {/* MAIN FOOTER GRID (IIT KANPUR DARK STYLE)                          */}
-      {/* ================================================================= */}
+      
       <div className="max-w-7xl mx-auto px-6 sm:px-12 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-16">
           
@@ -80,10 +78,10 @@ export default function Footer() {
           <div className="space-y-6">
             <Link to="/" className="flex items-center gap-4 group w-fit">
               <div className="w-12 h-12 bg-transparent border-2 border-white/20 rounded-full flex items-center justify-center shrink-0 group-hover:border-amber-500 transition-colors">
-                <span className="text-white font-black text-xl">S</span>
+                <span className="text-white font-black text-xl">DS</span>
               </div>
               <div>
-                 <h3 className="text-white text-sm font-bold uppercase tracking-widest">SchoolWeave Live</h3>
+                 <h3 className="text-white text-sm font-bold uppercase tracking-widest">Digi Saraswati Live</h3>
                  <p className="text-xs text-slate-400 mt-1">Digital Campus Portal</p>
               </div>
             </Link>
@@ -168,7 +166,7 @@ export default function Footer() {
           </div>
 
           <div className="text-xs text-slate-500 flex flex-col md:flex-row items-center gap-2 md:gap-8 text-center">
-             <p>© {new Date().getFullYear()} SchoolWeave Live. Built by <button onClick={() => setActiveModal('about')} className="text-slate-300 font-bold hover:text-amber-500 transition">Shubham Yadav</button></p>
+             <p>© {new Date().getFullYear()} Digi Saraswati Live. Built by <button onClick={() => setActiveModal('about')} className="text-slate-300 font-bold hover:text-amber-500 transition">Shubham Yadav</button></p>
              <div className="flex gap-4">
                  <button onClick={handleTranslateEnglish} className="hover:text-white transition cursor-pointer">English</button>
                  <button onClick={handleTranslateHindi} className="hover:text-white transition cursor-pointer">हिन्दी</button>
@@ -204,7 +202,7 @@ export default function Footer() {
                       Interactive Documentation
                     </span>
                     <h3 className="text-2xl font-black text-slate-900 mt-2">
-                      📘 SchoolWeave Live — How to Use & Troubleshoot
+                      📘 Digi Saraswati Live — How to Use & Troubleshoot
                     </h3>
                   </div>
                   <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 text-2xl font-bold">×</button>
@@ -249,7 +247,7 @@ export default function Footer() {
                 <div className="flex justify-between items-start border-b pb-4">
                   <div>
                     <span className="text-[11px] font-extrabold uppercase tracking-wider bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
-                      About SchoolWeave Live & Creator
+                      About Digi Saraswati Live & Creator
                     </span>
                     <h3 className="text-2xl font-black text-slate-900 mt-2">
                       Empowering Digital Schools & Campuses
@@ -260,7 +258,7 @@ export default function Footer() {
 
                 <div className="space-y-4 text-sm text-slate-600 leading-relaxed">
                   <p>
-                    <strong>SchoolWeave Live</strong> is a comprehensive, multi-institutional digital school and college ERP platform built to bring educational institutions onto a single modern cloud ecosystem.
+                    <strong>Digi Saraswati Live</strong> is a comprehensive, multi-institutional digital school and college ERP platform built to bring educational institutions onto a single modern cloud ecosystem.
                   </p>
 
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200">
@@ -294,7 +292,7 @@ export default function Footer() {
                       Data Protection
                     </span>
                     <h3 className="text-2xl font-black text-slate-900 mt-2">
-                      🛡️ Privacy Policy — SchoolWeave Live
+                      🛡️ Privacy Policy — Digi Saraswati Live
                     </h3>
                   </div>
                   <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 text-2xl font-bold">×</button>
@@ -302,7 +300,7 @@ export default function Footer() {
 
                 <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
                   <p>
-                    At <strong>SchoolWeave Live</strong> (developed by <strong>Shubham Yadav</strong>), we take institutional and student privacy seriously:
+                    At <strong>Digi Saraswati Live</strong> (developed by <strong>Shubham Yadav</strong>), we take institutional and student privacy seriously:
                   </p>
                   <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm">
                     <li><strong>Strict Role Isolation:</strong> Students can only view their own read-only attendance and marksheet records using their verified Roll Number, Name, and Class.</li>
@@ -322,7 +320,7 @@ export default function Footer() {
                       Platform Guidelines
                     </span>
                     <h3 className="text-2xl font-black text-slate-900 mt-2">
-                      📜 Terms of Service — SchoolWeave Live
+                      📜 Terms of Service — Digi Saraswati Live
                     </h3>
                   </div>
                   <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 text-2xl font-bold">×</button>
@@ -330,7 +328,7 @@ export default function Footer() {
 
                 <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
                   <p>
-                    By registering or accessing an institution on <strong>SchoolWeave Live</strong>, you agree to the following terms:
+                    By registering or accessing an institution on <strong>Digi Saraswati Live</strong>, you agree to the following terms:
                   </p>
                   <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm">
                     <li><strong>Authentic Institutional Registration:</strong> Only authorized Principals, Directors, or HODs should register a new school/college for Super Admin approval.</li>
@@ -358,7 +356,7 @@ export default function Footer() {
 
                 <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
                   <p>
-                    <strong>SchoolWeave Live</strong> uses a multi-layered verification system engineered by <strong>Shubham Yadav</strong> to keep every digital school & college safe:
+                    <strong>Digi Saraswati Live</strong> uses a multi-layered verification system engineered by <strong>Shubham Yadav</strong> to keep every digital school & college safe:
                   </p>
                   <div className="space-y-2.5 text-xs sm:text-sm">
                     <div className="p-3 bg-slate-50 rounded-xl border">

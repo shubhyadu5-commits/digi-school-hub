@@ -1,3 +1,4 @@
+import ShareTarget from './pages/ShareTarget';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from './components/Navbar';
@@ -9,6 +10,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Onboarding from './pages/Onboarding';
 import CampusHome from './pages/CampusHome';
 import SuperAdmin from './pages/SuperAdmin'; 
+
+
 
 const AppLayout = () => {
   const location = useLocation();
@@ -39,6 +42,8 @@ const AppLayout = () => {
           <Route path="/campus/:id" element={<ProtectedRoute><CampusHome /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/super-admin" element={<ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
+          <Route path="/share-target" element={<ShareTarget />} />
+
         </Routes>
       </div>
 

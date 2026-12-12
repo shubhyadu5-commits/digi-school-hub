@@ -195,7 +195,7 @@ export default function Navbar() {
                   <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 mt-4">
                     <h4 className="font-bold text-slate-900 mb-2">Technical Support</h4>
                     <p className="mb-3">Encountering an issue with attendance syncing, marksheet generation, or account recovery? Please reach out to your respective Institute Admin first. For platform-wide bugs, contact our technical desk.</p>
-                    <p className="font-medium text-slate-800">Support Email: <span className="text-indigo-600 font-bold ml-1">support.Digi Saraswati@gmail.com</span></p>
+                    <p className="font-medium text-slate-800">Support Email: <span className="text-indigo-600 font-bold ml-1">support.digisaraswati@gmail.com</span></p>
                   </div>
                 </>
               )}
@@ -254,19 +254,16 @@ export default function Navbar() {
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-3">Platform Information</h3>
               <ul className="space-y-1">
                  <li>
-                   {/* Ye button ab infoModalContent ko 'features' par set karega jisse popup khulega */}
                    <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('features'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
                      <span>🚀</span> Core Features
                    </button>
                  </li>
                  <li>
-                   {/* Ye button ab infoModalContent ko 'privacy' par set karega */}
                    <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('privacy'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
                      <span>🛡️</span> Data Privacy & Security
                    </button>
                  </li>
                  <li>
-                   {/* Ye button ab infoModalContent ko 'support' par set karega */}
                    <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('support'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
                      <span>☎️</span> Help & Support
                    </button>
@@ -284,13 +281,14 @@ export default function Navbar() {
         isHome ? 'bg-black/40 backdrop-blur-md text-white border-b border-white/10' : 'bg-[#131921] text-white shadow-md'
       }`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 md:gap-6">
-          <Link to="/" className="flex items-center gap-2 group shrink-0">
-      <img 
-  src="/favicon.svg" 
-  alt="Digi Saraswati Logo" 
-  className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-contain"
-/>
-            <span className="text-lg font-black tracking-tight hidden sm:block">
+          <Link to="/" className="flex items-center gap-3 group shrink-0">
+            {/* Added Image Logo Here */}
+            <img 
+              src="favicon.svg" 
+              alt="Digi Saraswati Logo" 
+              className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
+            />
+            <span className="text-lg sm:text-xl font-black tracking-tight hidden sm:block">
               Digi Saraswati <span className="text-amber-500">Live</span>
             </span>
           </Link>
