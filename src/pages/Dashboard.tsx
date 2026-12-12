@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import CollegeGroupsHub from '../components/CollegeGroupsHub';
 
 interface Profile {
   id: string;
@@ -54,9 +55,10 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
-  const activeNavTab = searchParams.get('tab') || 'overview';
+  const rawTab = searchParams.get('tab') || 'overview';
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [instituteObj, setInstituteObj] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const [adminCode, setAdminCode] = useState<string>('');
@@ -70,7 +72,7 @@ export default function Dashboard() {
   const [coAdmins, setCoAdmins] = useState<string[]>([]);
   const [newModEmail, setNewModEmail] = useState('');
 
-  // 💬 NEW: College Groups & Reports State (Admin Panel)
+  // College Groups & Reports State (Admin Panel)
   const [collegeGroups, setCollegeGroups] = useState<any[]>([]);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
@@ -107,15 +109,18 @@ export default function Dashboard() {
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [savingAll, setSavingAll] = useState(false);
 
-  const [posts, setPosts] = useState<any[]>([]);
-  const [newPostSubject, setNewPostSubject] = useState('');
-  const [newPostContent, setNewPostContent] = useState('');
-  const [selectedNoticeToView, setSelectedNoticeToView] = useState<any | null>(null);
-
   const [myStudentData, setMyStudentData] = useState<any>(null);
 
   const [historyFilterClass, setHistoryFilterClass] = useState<string>('');
   const [historyFilterLecture, setHistoryFilterLecture] = useState<string>('');
+
+  // Resolve default active tab per role (no stacked "All" scroll)
+  const activeNavTab = useMemo(() => {
+    if (rawTab && rawTab !== 'overview') return rawTab;
+    if (profile?.role === 'admin') return 'groups';
+    if (profile?.role === 'teacher') return 'attendance';
+    return 'profile';
+  }, [rawTab, profile?.role]);
 
   const generateTeacherId = () => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -151,11 +156,12 @@ export default function Dashboard() {
 
       const { data: instData } = await supabase
         .from('institutes')
-        .select('admin_code, admin_username, admin_password, co_admins, image_url, background_url')
+        .select('*')
         .eq('id', finalProfile.institute_id)
         .single();
 
       if (instData) {
+        setInstituteObj(instData);
         setAdminCode(instData.admin_code || `ADM-${finalProfile.institute_id}01`);
         setAdminUsername(instData.admin_username || '');
         setAdminPassword(instData.admin_password || '');
@@ -164,7 +170,6 @@ export default function Dashboard() {
         setCurrentBgUrl(instData.background_url || '');
       }
 
-      const { data: pData } = await supabase.from('posts').select('*').eq('institute_id', finalProfile.institute_id).order('created_at', { ascending: false });
       const { data: cData } = await supabase.from('campus_classes').select('*').eq('institute_id', finalProfile.institute_id).order('class_name');
       const { data: tData } = await supabase.from('campus_teachers').select('*').eq('institute_id', finalProfile.institute_id);
       const { data: sData } = await supabase.from('campus_students').select('*').eq('institute_id', finalProfile.institute_id).order('roll_number', { ascending: true });
@@ -192,7 +197,6 @@ export default function Dashboard() {
         }
       }
 
-      if (pData) setPosts(pData);
       if (cData) setClassList(cData);
       if (tData) setTeachers(tData);
       if (aData) setAttendanceRecords(aData);
@@ -211,7 +215,7 @@ export default function Dashboard() {
     loadDashboard();
   }, [navigate]);
 
-  // 💬 Admin: Create College Group
+  // Admin: Create College Group
   const handleCreateCollegeGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim() || !profile) return;
@@ -235,7 +239,7 @@ export default function Dashboard() {
     }
   };
 
-  // 💬 Admin: Delete College Group
+  // Admin: Delete College Group
   const handleDeleteCollegeGroup = async (groupId: string) => {
     if (!window.confirm('Kya aap is group aur uski saari chats ko delete karna chahte hain?')) return;
     const { error } = await supabase.from('college_groups').delete().eq('id', groupId);
@@ -245,7 +249,7 @@ export default function Dashboard() {
     }
   };
 
-  // 💬 Admin: Dismiss Report
+  // Admin: Dismiss Report
   const handleDeleteReport = async (reportId: string) => {
     await supabase.from('group_reports').delete().eq('id', reportId);
     setGroupReports(groupReports.filter(r => r.id !== reportId));
@@ -572,36 +576,6 @@ export default function Dashboard() {
     await supabase.from('campus_students').delete().eq('id', id); setStudents(students.filter(s => s.id !== id));
   };
 
-  const handleCreatePost = async () => {
-    if (!newPostContent.trim() || !newPostSubject.trim() || !profile) {
-      alert("Please enter both Subject and Notice content.");
-      return;
-    }
-    const authorDisplay = profile.member_name ? `${profile.member_name} (${profile.member_code || profile.role})` : profile.email;
-    const payload = {
-      subject: newPostSubject,
-      content: newPostContent,
-      author_email: authorDisplay,
-      author_role: profile.role,
-      institute_id: profile.institute_id
-    };
-    const { data, error } = await supabase.from('posts').insert([payload]).select();
-    if (data && !error) {
-      setPosts([data[0], ...posts]);
-      setNewPostSubject('');
-      setNewPostContent('');
-      alert('📢 Announcement published successfully to Student Notice Board!');
-    } else {
-      console.error(error);
-      alert('Error posting announcement. Ensure "subject" column exists in posts table.');
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    const options: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
-    return new Date(dateString).toLocaleDateString('en-GB', options);
-  };
-
   const renderMasterTimeTableGrid = (mode: 'admin' | 'teacher') => {
     return (
       <div className="bg-[#0b0d13] text-white p-5 sm:p-8 rounded-3xl shadow-2xl border border-slate-800">
@@ -880,29 +854,69 @@ export default function Dashboard() {
     );
   };
 
-  if (loading) return <div className="flex justify-center items-center h-screen font-bold text-blue-900">Loading Campus ERP...</div>;
+  // Bottom Tab & Sidebar Config per Role
+  const navTabs = useMemo(() => {
+    if (profile?.role === 'admin') {
+      return [
+        { id: 'groups', label: 'Groups', icon: '💬' },
+        { id: 'students', label: 'Students', icon: '🎓' },
+        { id: 'teachers', label: 'Staff & TT', icon: '📅' },
+        { id: 'results', label: 'Results', icon: '📊' },
+        { id: 'security', label: 'Settings', icon: '⚙️' },
+      ];
+    }
+    if (profile?.role === 'teacher') {
+      return [
+        { id: 'attendance', label: 'Attendance', icon: '📋' },
+        { id: 'results', label: 'Results', icon: '📊' },
+        { id: 'groups', label: 'Groups', icon: '💬' },
+        { id: 'profile', label: 'Profile', icon: '👨‍🏫' },
+      ];
+    }
+    return [
+      { id: 'profile', label: 'Profile', icon: '👤' },
+      { id: 'attendance', label: 'Attendance', icon: '📅' },
+      { id: 'results', label: 'Results', icon: '📊' },
+      { id: 'groups', label: 'Groups', icon: '💬' },
+    ];
+  }, [profile?.role]);
+
+  if (loading) return <div className="flex justify-center items-center h-screen font-bold text-blue-900">Loading Digi Saraswati ERP...</div>;
+
+  // Full-screen College Groups Hub when Teacher or Student clicks "Groups" tab
+  if ((profile?.role === 'teacher' || profile?.role === 'student') && activeNavTab === 'groups' && instituteObj) {
+    return (
+      <CollegeGroupsHub
+        institute={instituteObj}
+        onBackToPortal={() => navigate(`/dashboard?tab=${profile.role === 'teacher' ? 'attendance' : 'profile'}`)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-[calc(100vh-64px)] flex flex-col md:flex-row bg-[#eef4fb]">
 
-      {/* 📱 MOBILE TOP NAVIGATION BAR (Phone App View) */}
-      <div className="md:hidden bg-white border-b border-slate-200 px-3 py-2.5 sticky top-0 z-30 shadow-xs">
-        <div className="flex items-center justify-between mb-2">
-          <div className="min-w-0">
-            <p className="font-black text-sm text-blue-950 truncate">{profile?.institute_name}</p>
-            <p className="text-[11px] text-slate-500 capitalize">{profile?.role} • {profile?.member_name || profile?.email}</p>
-          </div>
-          <button onClick={handleLogout} className="bg-red-50 text-red-600 text-xs font-bold px-3 py-1.5 rounded-lg shrink-0">
-            🚪 Logout
-          </button>
+      {/* 📱 MOBILE TOP COMPACT HEADER */}
+      <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30 shadow-xs flex items-center justify-between">
+        <div className="min-w-0">
+          <p className="font-black text-sm text-blue-950 truncate">{profile?.institute_name}</p>
+          <p className="text-[11px] text-slate-500 capitalize truncate">
+            {profile?.role} • {profile?.member_name || profile?.email}
+          </p>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 text-xs font-bold">
-          <button onClick={() => navigate('/dashboard?tab=overview')} className={`px-3 py-1.5 rounded-full shrink-0 ${activeNavTab === 'overview' ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-700'}`}>📊 All</button>
-          <button onClick={() => navigate('/dashboard?tab=results')} className={`px-3 py-1.5 rounded-full shrink-0 ${activeNavTab === 'results' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>📝 Results</button>
-          {profile?.role === 'admin' && (
-            <button onClick={() => navigate('/dashboard?tab=groups')} className={`px-3 py-1.5 rounded-full shrink-0 ${activeNavTab === 'groups' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>💬 Groups ({collegeGroups.length})</button>
-          )}
-          <button onClick={() => navigate(`/campus/${profile?.institute_id}`)} className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 shrink-0">🏫 Campus</button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => navigate(`/campus/${profile?.institute_id}`)}
+            className="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg"
+          >
+            🏫
+          </button>
+          <button
+            onClick={handleLogout}
+            className="bg-red-50 text-red-600 text-xs font-bold px-3 py-1.5 rounded-lg"
+          >
+            Logout
+          </button>
         </div>
       </div>
 
@@ -925,28 +939,24 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <p className="text-[11px] font-bold uppercase text-slate-400 px-3 mb-2">Quick Navigation</p>
+          <p className="text-[11px] font-bold uppercase text-slate-400 px-3 mb-2">Navigation</p>
           <ul className="space-y-1.5 text-sm">
-            <li>
-              <button onClick={() => navigate('/dashboard?tab=overview')} className={`w-full text-left px-3.5 py-2 rounded-xl font-bold transition ${activeNavTab === 'overview' ? 'bg-blue-50 text-blue-900' : 'text-slate-600 hover:bg-slate-50'}`}>
-                📊 Complete View (All)
-              </button>
-            </li>
-            <li>
-              <button onClick={() => navigate('/dashboard?tab=results')} className={`w-full text-left px-3.5 py-2 rounded-xl font-bold transition ${activeNavTab === 'results' ? 'bg-indigo-50 text-indigo-900' : 'text-slate-600 hover:bg-slate-50'}`}>
-                📝 Result Marksheets
-              </button>
-            </li>
-            {profile?.role === 'admin' && (
-              <li>
-                <button onClick={() => navigate('/dashboard?tab=groups')} className={`w-full text-left px-3.5 py-2 rounded-xl font-bold transition ${activeNavTab === 'groups' ? 'bg-indigo-50 text-indigo-900' : 'text-slate-600 hover:bg-slate-50'}`}>
-                  💬 College Groups ({collegeGroups.length})
+            {navTabs.map((tab) => (
+              <li key={tab.id}>
+                <button
+                  onClick={() => navigate(`/dashboard?tab=${tab.id}`)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl font-bold transition flex items-center gap-2.5 ${
+                    activeNavTab === tab.id ? 'bg-indigo-50 text-indigo-900' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{tab.icon}</span>
+                  <span>{tab.label}</span>
                 </button>
               </li>
-            )}
-            <li>
+            ))}
+            <li className="pt-3 mt-3 border-t border-slate-100">
               <button onClick={() => navigate(`/campus/${profile?.institute_id}`)} className="w-full text-left px-3.5 py-2 text-slate-600 hover:bg-slate-50 rounded-xl font-semibold">
-                🏫 Switch Role (Campus Home)
+                🏫 Campus Home
               </button>
             </li>
             <li>
@@ -962,8 +972,8 @@ export default function Dashboard() {
         </button>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 p-4 sm:p-8 overflow-y-auto relative">
+      {/* MAIN CONTENT AREA (Extra bottom padding on mobile for Bottom Tab Bar) */}
+      <main className="flex-1 p-4 sm:p-8 pb-24 md:pb-8 overflow-y-auto relative">
         <div className="max-w-6xl mx-auto">
 
           {/* ========================================================= */}
@@ -986,50 +996,45 @@ export default function Dashboard() {
 
             const stuTotals = calculateMarksheetTotals(savedSubjectMarks);
 
-            const showProfile = activeNavTab === 'overview' || activeNavTab === 'profile';
-            const showAttendance = activeNavTab === 'overview' || activeNavTab === 'attendance';
-            const showResults = activeNavTab === 'overview' || activeNavTab === 'results';
-            const showNotices = activeNavTab === 'overview' || activeNavTab === 'notices';
-
             return (
               <div className="space-y-6">
-                <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 text-white p-6 rounded-3xl shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div>
-                    <span className="text-xs uppercase font-bold tracking-wider bg-blue-700 px-3 py-1 rounded-full">🎓 Verified Student Portal • Joined: {joinedDate}</span>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">{myStudentData?.name || profile.member_name || 'Student'}</h1>
-                    <p className="text-blue-200 text-sm">{profile.institute_name} • {myStudentData?.class_name || profile.class_name}</p>
-                  </div>
-                </div>
+                {activeNavTab === 'profile' && (
+                  <>
+                    <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 text-white p-6 rounded-3xl shadow-md">
+                      <span className="text-xs uppercase font-bold tracking-wider bg-blue-700 px-3 py-1 rounded-full">🎓 Verified Student Portal • Joined: {joinedDate}</span>
+                      <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">{myStudentData?.name || profile.member_name || 'Student'}</h1>
+                      <p className="text-blue-200 text-sm">{profile.institute_name} • {myStudentData?.class_name || profile.class_name}</p>
+                    </div>
 
-                {showProfile && (
-                  <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
-                    <h2 className="text-lg font-extrabold text-slate-900 border-b pb-3 mb-4">👤 Student Profile Details</h2>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
-                      <div className="p-3.5 bg-slate-50 rounded-2xl border">
-                        <p className="text-xs text-slate-500 uppercase font-bold">Full Name</p>
-                        <p className="font-extrabold text-slate-900 mt-1">{myStudentData?.name || profile.member_name}</p>
-                      </div>
-                      <div className="p-3.5 bg-blue-50 rounded-2xl border border-blue-100">
-                        <p className="text-xs text-blue-600 uppercase font-bold">Unique ID</p>
-                        <p className="font-mono font-extrabold text-blue-950 mt-1">{myStudentData?.unique_id || myStudentData?.roll_number}</p>
-                      </div>
-                      <div className="p-3.5 bg-slate-50 rounded-2xl border">
-                        <p className="text-xs text-slate-500 uppercase font-bold">Class</p>
-                        <p className="font-bold text-slate-900 mt-1">{myStudentData?.class_name || profile.class_name}</p>
-                      </div>
-                      <div className="p-3.5 bg-slate-50 rounded-2xl border">
-                        <p className="text-xs text-slate-500 uppercase font-bold">Section</p>
-                        <p className="font-extrabold text-slate-900 mt-1">Sec - {myStudentData?.section || 'A'}</p>
-                      </div>
-                      <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200">
-                        <p className="text-xs text-amber-800 uppercase font-bold">Rank</p>
-                        <p className="font-extrabold text-amber-900 mt-1">🏆 {myStudentData?.position || '1st'}</p>
+                    <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
+                      <h2 className="text-lg font-extrabold text-slate-900 border-b pb-3 mb-4">👤 Student Profile Details</h2>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
+                        <div className="p-3.5 bg-slate-50 rounded-2xl border">
+                          <p className="text-xs text-slate-500 uppercase font-bold">Full Name</p>
+                          <p className="font-extrabold text-slate-900 mt-1">{myStudentData?.name || profile.member_name}</p>
+                        </div>
+                        <div className="p-3.5 bg-blue-50 rounded-2xl border border-blue-100">
+                          <p className="text-xs text-blue-600 uppercase font-bold">Unique ID</p>
+                          <p className="font-mono font-extrabold text-blue-950 mt-1">{myStudentData?.unique_id || myStudentData?.roll_number}</p>
+                        </div>
+                        <div className="p-3.5 bg-slate-50 rounded-2xl border">
+                          <p className="text-xs text-slate-500 uppercase font-bold">Class</p>
+                          <p className="font-bold text-slate-900 mt-1">{myStudentData?.class_name || profile.class_name}</p>
+                        </div>
+                        <div className="p-3.5 bg-slate-50 rounded-2xl border">
+                          <p className="text-xs text-slate-500 uppercase font-bold">Section</p>
+                          <p className="font-extrabold text-slate-900 mt-1">Sec - {myStudentData?.section || 'A'}</p>
+                        </div>
+                        <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 col-span-2 sm:col-span-1">
+                          <p className="text-xs text-amber-800 uppercase font-bold">Rank</p>
+                          <p className="font-extrabold text-amber-900 mt-1">🏆 {myStudentData?.position || '1st'}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </>
                 )}
 
-                {showResults && (
+                {activeNavTab === 'results' && (
                   <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xs border-2 border-indigo-200 space-y-6">
                     <h2 className="text-xl font-black text-slate-900 border-b pb-3">📊 Official 6-Subject Result Marksheet</h2>
                     {savedSubjectMarks.length === 0 ? (
@@ -1073,11 +1078,11 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {showAttendance && (
+                {activeNavTab === 'attendance' && (
                   <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200 overflow-x-auto">
                     <div className="flex flex-wrap justify-between items-center border-b pb-4 mb-4 gap-4">
                       <h2 className="text-lg font-extrabold text-slate-900">📅 Complete Attendance Register</h2>
-                      <div className="flex gap-2 text-xs font-bold">
+                      <div className="flex flex-wrap gap-2 text-xs font-bold">
                         <span className="px-3 py-1.5 rounded-xl bg-green-100 text-green-800">Present (P): {totalP}</span>
                         <span className="px-3 py-1.5 rounded-xl bg-red-100 text-red-800">Absent (A): {totalA}</span>
                         <span className="px-3 py-1.5 rounded-xl bg-blue-900 text-white">Overall: {percentage}%</span>
@@ -1111,30 +1116,6 @@ export default function Dashboard() {
                     )}
                   </div>
                 )}
-
-                {showNotices && (
-                  <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
-                    <h2 className="text-2xl font-black text-slate-800 mb-6 flex items-center gap-2 border-b border-slate-200 pb-4">📢 Official Announcements</h2>
-                    <div className="space-y-4">
-                      {posts.map((notice) => (
-                        <div key={notice.id} onClick={() => setSelectedNoticeToView(notice)} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-4 sm:gap-6 cursor-pointer hover:shadow-lg hover:border-amber-400 transition-all group">
-                          <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-col items-center justify-center min-w-[70px] sm:min-w-[80px] shrink-0 group-hover:bg-amber-50 group-hover:border-amber-200 transition-colors">
-                            <span className="text-xl sm:text-2xl font-black text-slate-700 group-hover:text-amber-700 leading-none">{new Date(notice.created_at || new Date()).getDate()}</span>
-                            <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase group-hover:text-amber-600 mt-1">{new Date(notice.created_at || new Date()).toLocaleString('default', { month: 'short' })}</span>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="text-sm sm:text-lg font-bold text-slate-800 group-hover:text-amber-700 transition-colors line-clamp-1">{notice.subject || "Campus Notice"}</h3>
-                            <p className="text-xs sm:text-sm text-slate-500 mt-1 line-clamp-1">{notice.content}</p>
-                          </div>
-                          <div className="text-slate-300 group-hover:text-amber-600 shrink-0 transition-transform group-hover:translate-x-1">
-                            <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" /></svg>
-                          </div>
-                        </div>
-                      ))}
-                      {posts.length === 0 && <div className="text-center py-12 text-slate-500 font-medium">No new announcements at this time.</div>}
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -1143,18 +1124,13 @@ export default function Dashboard() {
           {/* 2. TEACHER DASHBOARD                                      */}
           {/* ========================================================= */}
           {profile?.role === 'teacher' && (() => {
-            const showTeacherProfile = activeNavTab === 'overview' || activeNavTab === 'profile';
-            const showTeacherAttendance = activeNavTab === 'overview' || activeNavTab === 'attendance';
-            const showTeacherResults = activeNavTab === 'results';
-            const showTeacherNotices = activeNavTab === 'overview' || activeNavTab === 'notices';
-
             const clickedClassStudents = activeClickedPeriod
               ? students.filter(s => s.class_name?.trim().toLowerCase() === activeClickedPeriod.className.trim().toLowerCase())
               : [];
 
             return (
-              <div className="space-y-8">
-                {showTeacherProfile && (
+              <div className="space-y-6">
+                {activeNavTab === 'profile' && (
                   <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white p-6 rounded-3xl shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                       <span className="text-xs uppercase font-bold tracking-wider bg-emerald-700 px-3 py-1 rounded-full">👨‍🏫 Faculty Portal</span>
@@ -1168,154 +1144,146 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {showTeacherResults && renderResultMarksheetManager()}
-                {showTeacherAttendance && renderMasterTimeTableGrid('teacher')}
+                {activeNavTab === 'results' && renderResultMarksheetManager()}
 
-                {showTeacherAttendance && activeClickedPeriod && (
-                  <div id="live-attendance-sheet" className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border-2 border-emerald-600 space-y-6">
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b pb-4 gap-4">
-                      <div>
-                        <span className="text-xs font-extrabold uppercase bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full">📋 Live Period Attendance Register Opened</span>
-                        <h2 className="text-2xl font-black text-slate-900 mt-2">{activeClickedPeriod.className} — <span className="text-emerald-700">{activeClickedPeriod.subjectName}</span></h2>
-                        <p className="text-xs text-slate-600 mt-1">
-                          <strong>Time Slot:</strong> {activeClickedPeriod.periodKey} &nbsp;|&nbsp; <strong>Total Students:</strong>{' '}
-                          <span className="bg-blue-900 text-white font-extrabold px-2.5 py-0.5 rounded-full">{clickedClassStudents.length} Students</span>
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 bg-emerald-50 p-3 rounded-2xl border border-emerald-200">
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-emerald-900 mb-0.5">Attendance Date</label>
-                          <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="border border-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white" />
-                        </div>
-                        <button type="button" onClick={() => handleSelectAllPresentLocal(clickedClassStudents)} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">✓ Mark All {clickedClassStudents.length} Present (P)</button>
-                      </div>
-                    </div>
+                {activeNavTab === 'attendance' && (
+                  <>
+                    {renderMasterTimeTableGrid('teacher')}
 
-                    {clickedClassStudents.length === 0 ? (
-                      <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed">
-                        <p className="text-sm font-bold text-slate-600">0 Students found in <strong>{activeClickedPeriod.className}</strong>.</p>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left border-collapse text-sm">
-                            <thead>
-                              <tr className="border-b-2 bg-slate-100 text-slate-700 text-xs uppercase">
-                                <th className="p-3.5">S.No</th>
-                                <th className="p-3.5">Student ID</th>
-                                <th className="p-3.5">Student Name</th>
-                                <th className="p-3.5 text-center bg-emerald-100/60 text-emerald-950 font-extrabold">Mark Attendance</th>
-                                <th className="p-3.5 text-center">Overall P / A</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {clickedClassStudents.map((stu, idx) => {
-                                const todayRecord = attendanceRecords.find(r => r.student_id === stu.id && r.attendance_date === selectedDate && r.lecture_name === activeLectureLabel);
-                                const currentStatus = todayRecord?.status;
-                                const stuAllRecords = attendanceRecords.filter(r => r.student_id === stu.id);
-                                const pCount = stuAllRecords.filter(r => r.status === 'P').length;
-                                const aCount = stuAllRecords.filter(r => r.status === 'A').length;
-
-                                return (
-                                  <tr key={stu.id} className="border-b hover:bg-slate-50">
-                                    <td className="p-3.5 font-mono text-xs text-slate-500">0{idx + 1}</td>
-                                    <td className="p-3.5 font-mono font-bold text-blue-950">{stu.unique_id || stu.roll_number}</td>
-                                    <td className="p-3.5 font-extrabold text-slate-900">{stu.name}</td>
-                                    <td className="p-3.5 text-center bg-emerald-50/30">
-                                      <div className="inline-flex items-center gap-2.5">
-                                        <button type="button" onClick={() => handleSelectAttendanceLocal(stu, 'P')} className={`w-11 h-10 rounded-xl font-extrabold text-sm transition shadow-xs ${currentStatus === 'P' ? 'bg-green-600 text-white ring-2 ring-green-300 scale-105' : 'bg-white border-2 border-green-600 text-green-700 hover:bg-green-50'}`}>P</button>
-                                        <button type="button" onClick={() => handleSelectAttendanceLocal(stu, 'A')} className={`w-11 h-10 rounded-xl font-extrabold text-sm transition shadow-xs ${currentStatus === 'A' ? 'bg-red-600 text-white ring-2 ring-red-300 scale-105' : 'bg-white border-2 border-red-600 text-red-700 hover:bg-red-50'}`}>A</button>
-                                      </div>
-                                    </td>
-                                    <td className="p-3.5 text-center text-xs font-bold">
-                                      <span className="text-green-700 bg-green-50 px-2 py-1 rounded mr-1">P: {pCount}</span>
-                                      <span className="text-red-700 bg-red-50 px-2 py-1 rounded">A: {aCount}</span>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                        <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-emerald-50/70 p-4 rounded-2xl">
-                          <p className="text-xs text-emerald-950 font-bold">✅ Done marking attendance for all {clickedClassStudents.length} students?</p>
-                          <button type="button" disabled={savingAll} onClick={() => handleSaveEntireClassSheet(clickedClassStudents)} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm px-8 py-3.5 rounded-xl shadow-md transition">
-                            {savingAll ? 'Saving Attendance...' : `💾 Save ${activeClickedPeriod.className} Attendance`}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {showTeacherAttendance && (
-                  <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200 mt-8">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 mb-4 gap-4">
-                      <div>
-                        <span className="text-xs font-extrabold uppercase tracking-widest bg-indigo-100 text-indigo-900 px-3 py-1 rounded-full">Teacher Logs</span>
-                        <h2 className="text-xl font-black text-slate-900 mt-2">📋 Attendance History Matrix</h2>
-                      </div>
-                      <button onClick={handleExportToExcelMatrix} disabled={matrixData.length === 0} className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-5 py-3 rounded-lg shadow-md flex items-center gap-2 transition disabled:opacity-50">📥 Export Spreadsheet (.CSV)</button>
-                    </div>
-                    {teacherLogs.length === 0 ? (
-                      <p className="text-sm text-slate-400 py-8 text-center font-bold">Aapne abhi tak koi attendance save nahi ki hai.</p>
-                    ) : (
-                      <>
-                        <div className="flex flex-wrap gap-4 mb-4">
-                          <div className="w-full sm:w-auto">
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Filter by Class</label>
-                            <select value={historyFilterClass} onChange={(e) => setHistoryFilterClass(e.target.value)} className="border border-slate-300 rounded-lg p-2 text-sm font-bold bg-slate-50">
-                              {historyClassOptions.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
+                    {activeClickedPeriod && (
+                      <div id="live-attendance-sheet" className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border-2 border-emerald-600 space-y-6">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b pb-4 gap-4">
+                          <div>
+                            <span className="text-xs font-extrabold uppercase bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full">📋 Live Period Attendance Register Opened</span>
+                            <h2 className="text-2xl font-black text-slate-900 mt-2">{activeClickedPeriod.className} — <span className="text-emerald-700">{activeClickedPeriod.subjectName}</span></h2>
+                            <p className="text-xs text-slate-600 mt-1">
+                              <strong>Time Slot:</strong> {activeClickedPeriod.periodKey} &nbsp;|&nbsp; <strong>Total Students:</strong>{' '}
+                              <span className="bg-blue-900 text-white font-extrabold px-2.5 py-0.5 rounded-full">{clickedClassStudents.length} Students</span>
+                            </p>
                           </div>
-                          {historyFilterClass && (
+                          <div className="flex flex-wrap items-center gap-3 bg-emerald-50 p-3 rounded-2xl border border-emerald-200">
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase text-emerald-900 mb-0.5">Attendance Date</label>
+                              <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="border border-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white" />
+                            </div>
+                            <button type="button" onClick={() => handleSelectAllPresentLocal(clickedClassStudents)} className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">✓ Mark All {clickedClassStudents.length} Present (P)</button>
+                          </div>
+                        </div>
+
+                        {clickedClassStudents.length === 0 ? (
+                          <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed">
+                            <p className="text-sm font-bold text-slate-600">0 Students found in <strong>{activeClickedPeriod.className}</strong>.</p>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-sm">
+                                <thead>
+                                  <tr className="border-b-2 bg-slate-100 text-slate-700 text-xs uppercase">
+                                    <th className="p-3.5">S.No</th>
+                                    <th className="p-3.5">Student ID</th>
+                                    <th className="p-3.5">Student Name</th>
+                                    <th className="p-3.5 text-center bg-emerald-100/60 text-emerald-950 font-extrabold">Mark Attendance</th>
+                                    <th className="p-3.5 text-center">Overall P / A</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {clickedClassStudents.map((stu, idx) => {
+                                    const todayRecord = attendanceRecords.find(r => r.student_id === stu.id && r.attendance_date === selectedDate && r.lecture_name === activeLectureLabel);
+                                    const currentStatus = todayRecord?.status;
+                                    const stuAllRecords = attendanceRecords.filter(r => r.student_id === stu.id);
+                                    const pCount = stuAllRecords.filter(r => r.status === 'P').length;
+                                    const aCount = stuAllRecords.filter(r => r.status === 'A').length;
+
+                                    return (
+                                      <tr key={stu.id} className="border-b hover:bg-slate-50">
+                                        <td className="p-3.5 font-mono text-xs text-slate-500">0{idx + 1}</td>
+                                        <td className="p-3.5 font-mono font-bold text-blue-950">{stu.unique_id || stu.roll_number}</td>
+                                        <td className="p-3.5 font-extrabold text-slate-900">{stu.name}</td>
+                                        <td className="p-3.5 text-center bg-emerald-50/30">
+                                          <div className="inline-flex items-center gap-2.5">
+                                            <button type="button" onClick={() => handleSelectAttendanceLocal(stu, 'P')} className={`w-11 h-10 rounded-xl font-extrabold text-sm transition shadow-xs ${currentStatus === 'P' ? 'bg-green-600 text-white ring-2 ring-green-300 scale-105' : 'bg-white border-2 border-green-600 text-green-700 hover:bg-green-50'}`}>P</button>
+                                            <button type="button" onClick={() => handleSelectAttendanceLocal(stu, 'A')} className={`w-11 h-10 rounded-xl font-extrabold text-sm transition shadow-xs ${currentStatus === 'A' ? 'bg-red-600 text-white ring-2 ring-red-300 scale-105' : 'bg-white border-2 border-red-600 text-red-700 hover:bg-red-50'}`}>A</button>
+                                          </div>
+                                        </td>
+                                        <td className="p-3.5 text-center text-xs font-bold">
+                                          <span className="text-green-700 bg-green-50 px-2 py-1 rounded mr-1">P: {pCount}</span>
+                                          <span className="text-red-700 bg-red-50 px-2 py-1 rounded">A: {aCount}</span>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-emerald-50/70 p-4 rounded-2xl">
+                              <p className="text-xs text-emerald-950 font-bold">✅ Done marking attendance for all {clickedClassStudents.length} students?</p>
+                              <button type="button" disabled={savingAll} onClick={() => handleSaveEntireClassSheet(clickedClassStudents)} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm px-8 py-3.5 rounded-xl shadow-md transition">
+                                {savingAll ? 'Saving Attendance...' : `💾 Save ${activeClickedPeriod.className} Attendance`}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200">
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 mb-4 gap-4">
+                        <div>
+                          <span className="text-xs font-extrabold uppercase tracking-widest bg-indigo-100 text-indigo-900 px-3 py-1 rounded-full">Teacher Logs</span>
+                          <h2 className="text-xl font-black text-slate-900 mt-2">📋 Attendance History Matrix</h2>
+                        </div>
+                        <button onClick={handleExportToExcelMatrix} disabled={matrixData.length === 0} className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-5 py-3 rounded-lg shadow-md flex items-center gap-2 transition disabled:opacity-50">📥 Export Spreadsheet (.CSV)</button>
+                      </div>
+                      {teacherLogs.length === 0 ? (
+                        <p className="text-sm text-slate-400 py-8 text-center font-bold">Aapne abhi tak koi attendance save nahi ki hai.</p>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-4 mb-4">
                             <div className="w-full sm:w-auto">
-                              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Filter by Lecture</label>
-                              <select value={historyFilterLecture} onChange={(e) => setHistoryFilterLecture(e.target.value)} className="border border-slate-300 rounded-lg p-2 text-sm font-bold bg-slate-50">
-                                {historyLectureOptions.map(l => <option key={l} value={l}>{l}</option>)}
+                              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Filter by Class</label>
+                              <select value={historyFilterClass} onChange={(e) => setHistoryFilterClass(e.target.value)} className="border border-slate-300 rounded-lg p-2 text-sm font-bold bg-slate-50">
+                                {historyClassOptions.map(c => <option key={c} value={c}>{c}</option>)}
                               </select>
                             </div>
-                          )}
-                        </div>
-                        {matrixData.length > 0 && (
-                          <div className="overflow-x-auto overflow-y-auto max-h-[500px] border border-slate-300 rounded-lg">
-                            <table className="min-w-max w-full text-left border-collapse text-sm">
-                              <thead className="sticky top-0 bg-slate-100 z-10 shadow-sm">
-                                <tr>
-                                  <th className="border border-slate-300 p-2 text-slate-700 text-[11px] font-extrabold uppercase min-w-[100px]">Student ID</th>
-                                  <th className="border border-slate-300 p-2 text-slate-700 text-[11px] font-extrabold uppercase min-w-[150px]">Student Name</th>
-                                  {uniqueDates.map(date => <th key={date} className="border border-slate-300 p-2 text-slate-700 text-[10px] font-extrabold uppercase text-center min-w-[60px] whitespace-nowrap">{date}</th>)}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {matrixData.map((student, idx) => (
-                                  <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                    <td className="border border-slate-300 p-2 font-mono text-[11px] text-slate-500 font-semibold">{student.id}</td>
-                                    <td className="border border-slate-300 p-2 font-bold text-slate-800 text-xs">{student.name}</td>
-                                    {uniqueDates.map(date => {
-                                      const status = student.attendance[date];
-                                      return <td key={date} className={`border border-slate-300 p-2 text-center font-extrabold text-xs ${status === 'P' ? 'text-green-700' : status === 'A' ? 'text-red-700' : 'text-slate-300'}`}>{status || '-'}</td>;
-                                    })}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                            {historyFilterClass && (
+                              <div className="w-full sm:w-auto">
+                                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Filter by Lecture</label>
+                                <select value={historyFilterLecture} onChange={(e) => setHistoryFilterLecture(e.target.value)} className="border border-slate-300 rounded-lg p-2 text-sm font-bold bg-slate-50">
+                                  {historyLectureOptions.map(l => <option key={l} value={l}>{l}</option>)}
+                                </select>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {showTeacherNotices && (
-                  <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
-                    <h2 className="text-lg font-bold text-slate-800 mb-4">📢 Post Class Announcement</h2>
-                    <input type="text" value={newPostSubject} onChange={(e) => setNewPostSubject(e.target.value)} className="w-full border rounded-xl p-3 text-sm mb-3 font-semibold text-slate-800" placeholder="Notice Subject (e.g., Upcoming Test)" />
-                    <textarea value={newPostContent} onChange={(e) => setNewPostContent(e.target.value)} className="w-full border rounded-xl p-3 text-sm" rows={3} placeholder="Write the full announcement..." />
-                    <div className="mt-3 flex justify-end">
-                      <button onClick={handleCreatePost} className="bg-emerald-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm">Publish Announcement</button>
+                          {matrixData.length > 0 && (
+                            <div className="overflow-x-auto overflow-y-auto max-h-[500px] border border-slate-300 rounded-lg">
+                              <table className="min-w-max w-full text-left border-collapse text-sm">
+                                <thead className="sticky top-0 bg-slate-100 z-10 shadow-sm">
+                                  <tr>
+                                    <th className="border border-slate-300 p-2 text-slate-700 text-[11px] font-extrabold uppercase min-w-[100px]">Student ID</th>
+                                    <th className="border border-slate-300 p-2 text-slate-700 text-[11px] font-extrabold uppercase min-w-[150px]">Student Name</th>
+                                    {uniqueDates.map(date => <th key={date} className="border border-slate-300 p-2 text-slate-700 text-[10px] font-extrabold uppercase text-center min-w-[60px] whitespace-nowrap">{date}</th>)}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {matrixData.map((student, idx) => (
+                                    <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                      <td className="border border-slate-300 p-2 font-mono text-[11px] text-slate-500 font-semibold">{student.id}</td>
+                                      <td className="border border-slate-300 p-2 font-bold text-slate-800 text-xs">{student.name}</td>
+                                      {uniqueDates.map(date => {
+                                        const status = student.attendance[date];
+                                        return <td key={date} className={`border border-slate-300 p-2 text-center font-extrabold text-xs ${status === 'P' ? 'text-green-700' : status === 'A' ? 'text-red-700' : 'text-slate-300'}`}>{status || '-'}</td>;
+                                      })}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             );
@@ -1325,39 +1293,32 @@ export default function Dashboard() {
           {/* 3. ADMINISTRATOR DASHBOARD                                */}
           {/* ========================================================= */}
           {profile?.role === 'admin' && (() => {
-            const showGroups = activeNavTab === 'overview' || activeNavTab === 'groups';
-            const showSecurity = activeNavTab === 'overview' || activeNavTab === 'security';
-            const showStudents = activeNavTab === 'overview' || activeNavTab === 'students';
-            const showResults = activeNavTab === 'overview' || activeNavTab === 'results';
-            const showTeachers = activeNavTab === 'overview' || activeNavTab === 'teachers';
-            const showNotices = activeNavTab === 'overview' || activeNavTab === 'notices';
-
             const classSpecificStudents = selectedAdminClass ? students.filter(s => s.class_name === selectedAdminClass) : [];
 
             return (
-              <div className="space-y-8">
+              <div className="space-y-6">
 
-                {/* 💬 NEW SECTION: MANAGE COLLEGE GROUPS & REPORTS */}
-                {showGroups && (
+                {/* TAB 1: COLLEGE GROUPS & REPORTS */}
+                {activeNavTab === 'groups' && (
                   <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xs border-2 border-indigo-200 space-y-6">
                     <div>
                       <span className="text-xs font-extrabold uppercase text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">💬 Campus Communities</span>
-                      <h3 className="text-xl font-black text-slate-900 mt-2">Manage College Groups (WhatsApp Style)</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Yahan se jo bhi group banayenge, wo sabhi students/teachers ko College Groups mein dikhega.</p>
+                      <h3 className="text-xl font-black text-slate-900 mt-2">Manage College Groups</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">Yahan se official notices, class notes aur discussion ke liye groups banayein.</p>
                     </div>
 
                     <form onSubmit={handleCreateCollegeGroup} className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100">
                       <input
                         type="text"
                         required
-                        placeholder="Group Name (e.g. B.Tech CS 2nd Year) *"
+                        placeholder="Group Name (e.g. Official Notices / CS 2nd Year) *"
                         value={newGroupName}
                         onChange={(e) => setNewGroupName(e.target.value)}
                         className="border bg-white p-2.5 rounded-xl text-sm font-semibold"
                       />
                       <input
                         type="text"
-                        placeholder="Short Description (Notes, PDFs, Updates)"
+                        placeholder="Short Description (Notes, PDFs, Notices)"
                         value={newGroupDesc}
                         onChange={(e) => setNewGroupDesc(e.target.value)}
                         className="border bg-white p-2.5 rounded-xl text-sm"
@@ -1367,7 +1328,6 @@ export default function Dashboard() {
                       </button>
                     </form>
 
-                    {/* Active Groups List */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {collegeGroups.length === 0 ? (
                         <p className="text-sm text-slate-400 col-span-full text-center py-6">Abhi koi group create nahi hua hai.</p>
@@ -1386,10 +1346,9 @@ export default function Dashboard() {
                       )}
                     </div>
 
-                    {/* Group Reports Viewer */}
                     {groupReports.length > 0 && (
                       <div className="pt-4 border-t border-slate-200">
-                        <h4 className="text-sm font-black text-red-700 mb-3">🚩 Reported Groups ({groupReports.length})</h4>
+                        <h4 className="text-sm font-black text-red-700 mb-3">🚩 Reported Groups & Users ({groupReports.length})</h4>
                         <div className="space-y-2.5">
                           {groupReports.map(rep => {
                             const grpName = collegeGroups.find(g => g.id === rep.group_id)?.name || 'Unknown Group';
@@ -1411,52 +1370,8 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {showTeachers && renderMasterTimeTableGrid('admin')}
-
-                {showTeachers && (
-                  <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
-                    <h3 className="text-lg font-bold text-slate-800 mb-4">👨‍🏫 Register Teachers (ID is auto-generated)</h3>
-                    <form onSubmit={handleAddTeacher} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6 bg-slate-50 p-4 rounded-2xl border">
-                      <input type="text" placeholder="Teacher Name *" value={tName} onChange={e => setTName(e.target.value)} required className="border bg-white p-2.5 rounded-xl text-sm" />
-                      <input type="text" placeholder="Password *" value={tPassword} onChange={e => setTPassword(e.target.value)} required className="border bg-white p-2.5 rounded-xl text-sm" />
-                      <select value={tClass} onChange={e => setTClass(e.target.value)} required className="border p-2.5 rounded-xl text-sm bg-white">
-                        <option value="" disabled>-- Primary Class * --</option>
-                        {allClassOptions.map((clsName, idx) => <option key={idx} value={clsName}>{clsName}</option>)}
-                      </select>
-                      <button type="submit" className="bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm">+ Add Teacher</button>
-                    </form>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-sm">
-                        <thead>
-                          <tr className="border-b bg-slate-50 text-slate-600">
-                            <th className="p-3">Name</th>
-                            <th className="p-3">Unique ID</th>
-                            <th className="p-3">Primary Class</th>
-                            <th className="p-3">Password</th>
-                            <th className="p-3">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {teachers.map(t => (
-                            <tr key={t.id} className="border-b">
-                              <td className="p-3 font-semibold">{t.name}</td>
-                              <td className="p-3 font-mono text-blue-900 font-bold">{t.unique_id}</td>
-                              <td className="p-3">{t.assigned_class}</td>
-                              <td className="p-3">
-                                <span className="font-mono bg-slate-100 px-2 py-1 rounded mr-2">{t.password}</span>
-                                <button onClick={() => handleEditTeacherPassword(t.id, t.password)} className="text-xs text-blue-600 underline font-semibold">Edit</button>
-                              </td>
-                              <td className="p-3"><button onClick={() => handleDeleteTeacher(t.id)} className="text-xs bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold">Delete</button></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {showStudents && (
+                {/* TAB 2: STUDENTS & CLASSES */}
+                {activeNavTab === 'students' && (
                   <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xs border-2 border-blue-200">
                     {!selectedAdminClass ? (
                       <div>
@@ -1547,9 +1462,59 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {showResults && renderResultMarksheetManager()}
+                {/* TAB 3: STAFF & TIME-TABLE */}
+                {activeNavTab === 'teachers' && (
+                  <div className="space-y-6">
+                    {renderMasterTimeTableGrid('admin')}
 
-                {showSecurity && (
+                    <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
+                      <h3 className="text-lg font-bold text-slate-800 mb-4">👨‍🏫 Register Teachers (ID is auto-generated)</h3>
+                      <form onSubmit={handleAddTeacher} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6 bg-slate-50 p-4 rounded-2xl border">
+                        <input type="text" placeholder="Teacher Name *" value={tName} onChange={e => setTName(e.target.value)} required className="border bg-white p-2.5 rounded-xl text-sm" />
+                        <input type="text" placeholder="Password *" value={tPassword} onChange={e => setTPassword(e.target.value)} required className="border bg-white p-2.5 rounded-xl text-sm" />
+                        <select value={tClass} onChange={e => setTClass(e.target.value)} required className="border p-2.5 rounded-xl text-sm bg-white">
+                          <option value="" disabled>-- Primary Class * --</option>
+                          {allClassOptions.map((clsName, idx) => <option key={idx} value={clsName}>{clsName}</option>)}
+                        </select>
+                        <button type="submit" className="bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm">+ Add Teacher</button>
+                      </form>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-sm">
+                          <thead>
+                            <tr className="border-b bg-slate-50 text-slate-600">
+                              <th className="p-3">Name</th>
+                              <th className="p-3">Unique ID</th>
+                              <th className="p-3">Primary Class</th>
+                              <th className="p-3">Password</th>
+                              <th className="p-3">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {teachers.map(t => (
+                              <tr key={t.id} className="border-b">
+                                <td className="p-3 font-semibold">{t.name}</td>
+                                <td className="p-3 font-mono text-blue-900 font-bold">{t.unique_id}</td>
+                                <td className="p-3">{t.assigned_class}</td>
+                                <td className="p-3">
+                                  <span className="font-mono bg-slate-100 px-2 py-1 rounded mr-2">{t.password}</span>
+                                  <button onClick={() => handleEditTeacherPassword(t.id, t.password)} className="text-xs text-blue-600 underline font-semibold">Edit</button>
+                                </td>
+                                <td className="p-3"><button onClick={() => handleDeleteTeacher(t.id)} className="text-xs bg-red-50 text-red-600 px-2.5 py-1 rounded font-bold">Delete</button></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: RESULTS */}
+                {activeNavTab === 'results' && renderResultMarksheetManager()}
+
+                {/* TAB 5: SETTINGS & SECURITY */}
+                {activeNavTab === 'security' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-white p-6 rounded-3xl shadow-xs border-2 border-amber-200">
                       <div className="flex justify-between items-start mb-3">
@@ -1589,7 +1554,7 @@ export default function Dashboard() {
                       </form>
                     </div>
 
-                    <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
+                    <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200 h-fit">
                       <h3 className="text-sm font-bold text-slate-800 mb-1">👥 Make Co-Admin / Moderator</h3>
                       <div className="flex gap-2 mb-3 mt-3">
                         <input type="email" placeholder="Enter email..." value={newModEmail} onChange={(e) => setNewModEmail(e.target.value)} className="flex-1 border p-2.5 rounded-xl text-sm" />
@@ -1606,43 +1571,40 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {showNotices && (
-                  <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
-                    <h3 className="text-lg font-bold text-slate-800 mb-4">📢 Post Official Announcement</h3>
-                    <input type="text" value={newPostSubject} onChange={(e) => setNewPostSubject(e.target.value)} className="w-full border rounded-xl p-3 text-sm mb-3 font-semibold text-slate-800" placeholder="Notice Subject (e.g., Diwali Holidays)" />
-                    <textarea value={newPostContent} onChange={(e) => setNewPostContent(e.target.value)} className="w-full border rounded-xl p-3 text-sm" rows={3} placeholder="Write the full official notice..." />
-                    <button onClick={handleCreatePost} className="mt-3 bg-blue-900 text-white px-6 py-2.5 rounded-xl font-bold text-sm">Post Notice</button>
-                  </div>
-                )}
-
               </div>
             );
           })()}
 
         </div>
-
-        {/* FULL SCREEN NOTICE MODAL */}
-        {selectedNoticeToView && (
-          <div className="fixed inset-0 z-[200] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
-              <div className="px-5 sm:px-8 py-5 border-b border-slate-200 flex justify-between items-start bg-slate-50">
-                <div>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900 pr-4 leading-tight">{selectedNoticeToView.subject || "Campus Notice"}</h3>
-                  <p className="text-xs font-bold text-slate-500 mt-2 flex items-center gap-1.5">📅 Posted on: <span className="text-slate-700">{formatDate(selectedNoticeToView.created_at || new Date().toISOString())}</span></p>
-                </div>
-                <button onClick={() => setSelectedNoticeToView(null)} className="text-slate-400 hover:text-slate-800 transition p-1.5 bg-white rounded-full shadow-sm hover:shadow-md border border-slate-200 shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
-              </div>
-              <div className="p-5 sm:p-8 overflow-y-auto text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-wrap">{selectedNoticeToView.content}</div>
-              <div className="px-5 sm:px-8 py-4 bg-slate-50 border-t border-slate-200 text-right">
-                <button onClick={() => setSelectedNoticeToView(null)} className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-8 py-2.5 rounded-lg transition shadow-md hover:shadow-lg">Close Notice</button>
-              </div>
-            </div>
-          </div>
-        )}
-
       </main>
+
+      {/* 📱 MOBILE FIXED BOTTOM TAB BAR (Native App Navigation) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+        <div
+          className="grid gap-1 max-w-md mx-auto"
+          style={{ gridTemplateColumns: `repeat(${navTabs.length}, minmax(0, 1fr))` }}
+        >
+          {navTabs.map((tab) => {
+            const isActive = activeNavTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => navigate(`/dashboard?tab=${tab.id}`)}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-700 font-extrabold'
+                    : 'text-slate-500 font-semibold hover:text-slate-800'
+                }`}
+              >
+                <span className="text-lg leading-none">{tab.icon}</span>
+                <span className="text-[10px] mt-1 truncate max-w-full px-0.5">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
     </div>
   );
 }

@@ -78,7 +78,7 @@ export default function CampusHome() {
           localStorage.setItem('campus_active_session', JSON.stringify({
             role: 'admin', institute_id: data.id, institute_name: data.name, member_name: 'Administrator', member_code: data.admin_code
           }));
-          navigate('/dashboard?tab=overview');
+          navigate('/dashboard?tab=groups');
           return;
         }
       }
@@ -103,7 +103,7 @@ export default function CampusHome() {
 
     await supabase.from('profiles').upsert([{ id: user.id, email: user.email, institute_id: institute.id, institute_name: institute.name, role: 'teacher' }]);
     localStorage.setItem('campus_active_session', JSON.stringify({ role: 'teacher', institute_id: institute.id, institute_name: institute.name, member_name: teacherRecord.name, class_name: teacherRecord.assigned_class, member_code: teacherRecord.unique_id }));
-    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=overview');
+    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=attendance');
   };
 
   const handleVerifyStudent = async (e: React.FormEvent) => {
@@ -122,7 +122,7 @@ export default function CampusHome() {
 
     await supabase.from('profiles').upsert([{ id: user.id, email: user.email, institute_id: institute.id, institute_name: institute.name, role: 'student' }]);
     localStorage.setItem('campus_active_session', JSON.stringify({ role: 'student', institute_id: institute.id, institute_name: institute.name, member_name: studentRecord.name, class_name: studentRecord.class_name, member_code: studentRecord.unique_id }));
-    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=overview');
+    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=profile');
   };
 
   const handleAdminButtonClick = async () => {
@@ -134,7 +134,7 @@ export default function CampusHome() {
       if (window.confirm(`Welcome Co-Admin! Enter Dashboard?`)) {
         await supabase.from('profiles').upsert([{ id: user.id, email: user.email, institute_id: institute.id, institute_name: institute.name, role: 'admin' }]);
         localStorage.setItem('campus_active_session', JSON.stringify({ role: 'admin', institute_id: institute.id, institute_name: institute.name, member_name: 'Co-Admin', member_code: institute.admin_code }));
-        navigate('/dashboard?tab=overview');
+        navigate('/dashboard?tab=groups');
       }
       return;
     }
@@ -158,7 +158,7 @@ export default function CampusHome() {
     setJoining(true);
     await supabase.from('profiles').upsert([{ id: user.id, email: user.email, institute_id: institute.id, institute_name: institute.name, role: 'admin' }]);
     localStorage.setItem('campus_active_session', JSON.stringify({ role: 'admin', institute_id: institute.id, institute_name: institute.name, member_name: institute.admin_username || 'Administrator', member_code: institute.admin_code }));
-    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=overview');
+    setJoining(false); setActiveModal(null); navigate('/dashboard?tab=groups');
   };
 
   if (loading) return <div className="flex justify-center items-center h-screen bg-[#fdfbf7] text-indigo-900 font-extrabold text-xl animate-pulse">Loading Digital Campus...</div>;
@@ -259,7 +259,7 @@ export default function CampusHome() {
               👩‍🏫
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">Faculty</h3>
-            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Manage period attendance, student results & notices.</p>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Manage period attendance, student results & groups.</p>
             <span className="mt-5 text-emerald-600 font-extrabold text-xs sm:text-sm bg-emerald-50 px-5 py-2.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors">
               Enter Staff Room →
             </span>
@@ -289,7 +289,7 @@ export default function CampusHome() {
               💬
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">College Groups</h3>
-            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Join class groups for PDFs, notes, images & discussions.</p>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Join class groups for notices, PDFs, notes & discussions.</p>
             <span className="mt-5 text-indigo-600 font-extrabold text-xs sm:text-sm bg-indigo-50 px-5 py-2.5 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">
               Enter Groups →
             </span>
@@ -328,7 +328,7 @@ export default function CampusHome() {
       </div>
 
       {/* ========================================= */}
-      {/* MODALS */}
+      {/* MODALS (With Google Autofill)             */}
       {/* ========================================= */}
 
       {/* STUDENT MODAL */}
@@ -340,12 +340,30 @@ export default function CampusHome() {
               <h3 className="text-2xl font-black text-slate-800">Hello Student!</h3>
               <p className="text-xs text-slate-500 font-semibold mt-1">Show your ID to enter.</p>
             </div>
-            <form onSubmit={handleVerifyStudent} className="space-y-4">
+            <form onSubmit={handleVerifyStudent} autoComplete="on" className="space-y-4">
               <div>
-                <input type="text" required placeholder="Your Full Name" value={studentNameInput} onChange={(e) => setStudentNameInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
+                <input
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  required
+                  placeholder="Your Full Name"
+                  value={studentNameInput}
+                  onChange={(e) => setStudentNameInput(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
+                />
               </div>
               <div>
-                <input type="text" required placeholder="Unique ID (e.g. S01001)" value={studentUniqueIdInput} onChange={(e) => setStudentUniqueIdInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors" />
+                <input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  placeholder="Unique ID (e.g. S01001)"
+                  value={studentUniqueIdInput}
+                  onChange={(e) => setStudentUniqueIdInput(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors"
+                />
               </div>
               <div className="pt-2 flex flex-col gap-2">
                 <button type="submit" disabled={joining} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-3.5 rounded-xl shadow-md transition-all active:scale-95">{joining ? 'Opening Gates...' : 'Step Inside ✨'}</button>
@@ -365,12 +383,30 @@ export default function CampusHome() {
               <h3 className="text-2xl font-black text-slate-800">Welcome Faculty</h3>
               <p className="text-xs text-slate-500 font-semibold mt-1">Ready for the next lecture?</p>
             </div>
-            <form onSubmit={handleVerifyTeacher} className="space-y-4">
+            <form onSubmit={handleVerifyTeacher} autoComplete="on" className="space-y-4">
               <div>
-                <input type="text" required placeholder="Teacher ID (e.g. TXXXXX)" value={teacherIdInput} onChange={(e) => setTeacherIdInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors" />
+                <input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  placeholder="Teacher ID (e.g. TXXXXX)"
+                  value={teacherIdInput}
+                  onChange={(e) => setTeacherIdInput(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors"
+                />
               </div>
               <div>
-                <input type="password" required placeholder="Password" value={teacherPassInput} onChange={(e) => setTeacherPassInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder="Password"
+                  value={teacherPassInput}
+                  onChange={(e) => setTeacherPassInput(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
+                />
               </div>
               <div className="pt-2 flex flex-col gap-2">
                 <button type="submit" disabled={joining} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-md transition-all active:scale-95">{joining ? 'Verifying...' : 'Enter Staff Room 📚'}</button>
@@ -390,13 +426,31 @@ export default function CampusHome() {
               <h3 className="text-2xl font-black text-slate-800">Admin Office</h3>
               <p className="text-xs text-slate-500 font-semibold mt-1">Authorized personnel only.</p>
             </div>
-            <form onSubmit={handleVerifyAdminCredentials} className="space-y-4">
+            <form onSubmit={handleVerifyAdminCredentials} autoComplete="on" className="space-y-4">
               <div>
-                <input type="text" required placeholder={institute.admin_username ? 'Admin Username or ADM-ID' : 'Verification ID (ADM-XXXX)'} value={loginUserOrId} onChange={(e) => setLoginUserOrId(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
+                <input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  placeholder={institute.admin_username ? 'Admin Username or ADM-ID' : 'Verification ID (ADM-XXXX)'}
+                  value={loginUserOrId}
+                  onChange={(e) => setLoginUserOrId(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
+                />
               </div>
               {institute.admin_username && (
                 <div>
-                  <input type="password" required placeholder="Admin Password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    required
+                    placeholder="Admin Password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
+                  />
                 </div>
               )}
               <div className="pt-2 flex flex-col gap-2">
