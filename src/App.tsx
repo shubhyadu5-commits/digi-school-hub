@@ -9,7 +9,6 @@ import Dashboard from './pages/Dashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import Onboarding from './pages/Onboarding';
 import CampusHome from './pages/CampusHome';
-import SuperAdmin from './pages/SuperAdmin'; 
 
 
 
@@ -41,7 +40,6 @@ const AppLayout = () => {
           <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
           <Route path="/campus/:id" element={<ProtectedRoute><CampusHome /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/super-admin" element={<ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
           <Route path="/share-target" element={<ShareTarget />} />
 
         </Routes>

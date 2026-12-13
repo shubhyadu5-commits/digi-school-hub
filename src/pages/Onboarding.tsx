@@ -76,7 +76,7 @@ export default function Onboarding() {
     if (error) {
       alert('Error registering institute: ' + error.message);
     } else {
-      alert(`Institute details submitted successfully! Go to Super Admin (/super-admin) to approve it.\nGenerated Admin ID: ${generatedAdminCode}`);
+      alert(`Institute details submitted successfully! Your campus is pending verification.\nGenerated Admin ID: ${generatedAdminCode}`);
       setCollegeName('');
       setBoard('');
       setMobile('');
@@ -101,7 +101,7 @@ export default function Onboarding() {
         {/* ========================================================= */}
         <div className="text-center pt-10 sm:pt-16 pb-8">
           <span className="inline-block py-1.5 px-4 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 text-xs font-bold tracking-wide uppercase mb-6 shadow-sm">
-            SchoolWeave Live Directory
+            Digi Saraswati Live Directory
           </span>
           <h1 className="text-4xl sm:text-6xl font-black text-slate-900 tracking-tight leading-tight mb-6">
             Find your digital <span className="text-indigo-600 relative inline-block">campus<svg className="absolute -bottom-2 w-full h-3 text-indigo-200" viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0 5 Q 50 10 100 5" stroke="currentColor" strokeWidth="4" fill="transparent"/></svg></span>
@@ -143,11 +143,6 @@ export default function Onboarding() {
             </h2>
             
             <div className="flex flex-wrap items-center gap-4">
-              {/* ⚡ Yahan wapas lagaya hai SUPER ADMIN Link */}
-              <button onClick={() => navigate('/super-admin')} className="text-sm font-bold text-amber-600 hover:text-amber-700 transition">
-                ⚡ Super Admin Approvals
-              </button>
-              
               {searchQuery && (
                 <button onClick={() => setSearchQuery('')} className="text-sm text-indigo-600 font-bold hover:underline transition">
                   Clear Search

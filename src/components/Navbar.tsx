@@ -10,7 +10,6 @@ export default function Navbar() {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [activeRole, setActiveRole] = useState<string | null>(null);
   
-  // States ALL Menu, Notifications aur Info Popup ke liye
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [infoModalContent, setInfoModalContent] = useState<'features' | 'privacy' | 'support' | null>(null);
@@ -25,11 +24,7 @@ export default function Navbar() {
   const isHome = location.pathname === '/';
   const isDashboard = location.pathname === '/dashboard';
 
-  // Mock Global Notifications
-  const globalNotifications = userEmail === 'shubhyadu5@gmail.com' ? [
-    { id: 1, title: '⚡ Action Required', desc: 'Delhi Public School applied for listing.', time: '10 mins ago', type: 'admin' },
-    { id: 2, title: '🚀 System Update', desc: 'Digi Saraswati Live Core v2.0 deployed successfully.', time: '2 hours ago', type: 'system' }
-  ] : [
+  const globalNotifications = [
     { id: 1, title: '👋 Welcome to Digi Saraswati!', desc: 'Explore the largest digital campus directory.', time: '1 day ago', type: 'system' }
   ];
 
@@ -67,7 +62,6 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Prevent background scroll when sidebar or modal is open
   useEffect(() => {
     if (isSidebarOpen || infoModalContent !== null) {
       document.body.style.overflow = 'hidden';
@@ -119,14 +113,9 @@ export default function Navbar() {
     <>
       <div id="google_translate_element" style={{ display: 'none' }}></div>
 
-      {/* ========================================================= */}
-      {/* INFO POPUP MODAL (Detailed Scrollable Content)            */}
-      {/* ========================================================= */}
       {infoModalContent && (
         <div className="fixed inset-0 z-[200] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-            
-            {/* Modal Header */}
             <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
               <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
                 {infoModalContent === 'features' && <><span className="text-amber-600">🚀</span> Core Features</>}
@@ -138,75 +127,56 @@ export default function Navbar() {
               </button>
             </div>
             
-            {/* Modal Body (Scrollable) */}
             <div className="p-6 overflow-y-auto text-slate-700 text-sm leading-relaxed space-y-6">
-              
-              {/* FEATURE DETAILS */}
               {infoModalContent === 'features' && (
                 <>
                   <p className="text-base font-semibold text-slate-900">Digi Saraswati Live is a next-generation Collective Digital Campus Directory and Academic ERP platform designed to seamlessly connect institutes, faculty, and students.</p>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-amber-500 pl-3">🏫 Aggregated Institute Network</h4>
-                    <p className="pl-4">A unified portal where multiple schools and colleges can register, creating a massive digital directory. Users can search for any campus globally and access their specific portals instantly.</p>
+                    <p className="pl-4">A unified portal where multiple schools and colleges can register, creating a massive digital directory.</p>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-amber-500 pl-3">⏱️ Real-Time Smart Attendance</h4>
-                    <p className="pl-4">Faculty can mark period-wise attendance on the go via mobile or desktop. Data synchronizes instantly with the master database, ensuring complete transparency for students and administration.</p>
+                    <p className="pl-4">Faculty can mark period-wise attendance on the go via mobile or desktop.</p>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-amber-500 pl-3">📊 Automated Academic Analytics</h4>
-                    <p className="pl-4">Streamlined evaluation system capable of generating instant 6-subject marksheets. The system automatically calculates percentages, aggregates grades, and determines class ranks with zero manual error.</p>
+                    <p className="pl-4">Streamlined evaluation system capable of generating instant 6-subject marksheets.</p>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-amber-500 pl-3">🔐 Role-Based Architecture</h4>
-                    <p className="pl-4">Three distinct, secure dashboard experiences customized for Super Admins (Platform Owners), Institute Admins, Faculty members, and Students.</p>
+                    <p className="pl-4">Three distinct, secure dashboard experiences customized for Institute Admins, Faculty members, and Students.</p>
                   </div>
                 </>
               )}
 
-              {/* PRIVACY DETAILS */}
               {infoModalContent === 'privacy' && (
                 <>
-                  <p className="text-base font-semibold text-slate-900">At Digi Saraswati Live, safeguarding institutional and student data is our highest priority. Our architecture ensures enterprise-grade security at every layer.</p>
+                  <p className="text-base font-semibold text-slate-900">At Digi Saraswati Live, safeguarding institutional and student data is our highest priority.</p>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-indigo-500 pl-3">End-to-End Encryption</h4>
-                    <p className="pl-4">All data transmitted between your device and our servers is protected using industry-standard SSL/TLS encryption. Sensitive credentials, including passwords, are hashed and never stored in plain text.</p>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-indigo-500 pl-3">Row Level Security (RLS)</h4>
-                    <p className="pl-4">Powered by Supabase and PostgreSQL, our database employs strict Row Level Security policies. This guarantees that students can only view their own academic records, and faculty can only modify data for their assigned classes.</p>
+                    <p className="pl-4">All data transmitted between your device and our servers is protected using industry-standard SSL/TLS encryption.</p>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-1 border-l-4 border-indigo-500 pl-3">Isolated Campus Data</h4>
-                    <p className="pl-4">Despite being a collective directory, data from different institutes is strictly isolated. Administrative staff from one college cannot access or interact with the database of another college under any circumstances.</p>
+                    <p className="pl-4">Data from different institutes is strictly isolated so one college cannot access another college's records.</p>
                   </div>
                 </>
               )}
 
-              {/* SUPPORT DETAILS */}
               {infoModalContent === 'support' && (
                 <>
                   <p className="text-base font-semibold text-slate-900">We are committed to providing exceptional support to ensure a smooth digital transition for your campus.</p>
                   <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
-                    <h4 className="font-bold text-slate-900 mb-2">Campus Onboarding & Registration</h4>
-                    <p className="mb-3">If you are an institute director or principal looking to list your school on Digi Saraswati Live, our onboarding team is ready to assist you with database setup and faculty training.</p>
-                    <a href="mailto:support.digisaraswati@gmail.com" className="text-amber-600 font-bold hover:underline flex items-center gap-1">Contact Onboarding Team <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg></a>
-                  </div>
-                  <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 mt-4">
                     <h4 className="font-bold text-slate-900 mb-2">Technical Support</h4>
-                    <p className="mb-3">Encountering an issue with attendance syncing, marksheet generation, or account recovery? Please reach out to your respective Institute Admin first. For platform-wide bugs, contact our technical desk.</p>
                     <p className="font-medium text-slate-800">Support Email: <span className="text-indigo-600 font-bold ml-1">support.digisaraswati@gmail.com</span></p>
                   </div>
                 </>
               )}
             </div>
             
-            {/* Modal Footer */}
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-right">
-              <button 
-                onClick={() => setInfoModalContent(null)}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-8 py-2.5 rounded-lg transition shadow-md hover:shadow-lg"
-              >
+              <button onClick={() => setInfoModalContent(null)} className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-8 py-2.5 rounded-lg transition shadow-md">
                 Close & Got it
               </button>
             </div>
@@ -214,14 +184,8 @@ export default function Navbar() {
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* GLOBAL SIDEBAR DRAWER ("ALL" Menu)                        */}
-      {/* ========================================================= */}
       {isSidebarOpen && (
-        <div 
-          className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm transition-opacity" 
-          onClick={() => setIsSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm transition-opacity" onClick={() => setIsSidebarOpen(false)} />
       )}
       <div className={`fixed top-0 left-0 h-full w-72 sm:w-80 bg-white z-[110] transform transition-transform duration-300 shadow-2xl flex flex-col ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
          <div className="bg-[#131921] px-6 py-5 flex items-center justify-between">
@@ -253,41 +217,20 @@ export default function Navbar() {
             <div className="px-6 py-2">
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-3">Platform Information</h3>
               <ul className="space-y-1">
-                 <li>
-                   <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('features'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
-                     <span>🚀</span> Core Features
-                   </button>
-                 </li>
-                 <li>
-                   <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('privacy'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
-                     <span>🛡️</span> Data Privacy & Security
-                   </button>
-                 </li>
-                 <li>
-                   <button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('support'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3">
-                     <span>☎️</span> Help & Support
-                   </button>
-                 </li>
+                 <li><button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('features'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3"><span>🚀</span> Core Features</button></li>
+                 <li><button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('privacy'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3"><span>🛡️</span> Data Privacy & Security</button></li>
+                 <li><button onClick={() => { setIsSidebarOpen(false); setInfoModalContent('support'); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-100 rounded-lg text-sm text-slate-700 font-medium transition flex items-center gap-3"><span>☎️</span> Help & Support</button></li>
               </ul>
             </div>
          </div>
       </div>
 
-
-      {/* ========================================================= */}
-      {/* TIER 1: MAIN HEADER BANDS                                 */}
-      {/* ========================================================= */}
       <header className={`fixed w-full top-0 z-50 transition-all duration-300 ${
         isHome ? 'bg-black/40 backdrop-blur-md text-white border-b border-white/10' : 'bg-[#131921] text-white shadow-md'
       }`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 md:gap-6">
           <Link to="/" className="flex items-center gap-3 group shrink-0">
-            {/* Added Image Logo Here */}
-            <img 
-              src="favicon.svg" 
-              alt="Digi Saraswati Logo" 
-              className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
-            />
+            <img src="favicon.svg" alt="Digi Saraswati Logo" className="w-10 h-10 sm:w-12 sm:h-12 object-contain" />
             <span className="text-lg sm:text-xl font-black tracking-tight hidden sm:block">
               Digi Saraswati <span className="text-amber-500">Live</span>
             </span>
@@ -339,12 +282,6 @@ export default function Navbar() {
                     </div>
                     
                     <div className="py-2 px-2 space-y-1">
-                      {userEmail === 'shubhyadu5@gmail.com' && (
-                        <button onClick={() => { setDropdownOpen(false); navigate('/super-admin'); }} className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition flex items-center gap-2">
-                           <span>⚡</span> Super Admin Panel
-                        </button>
-                      )}
-                      
                       {isDashboard && (
                         <button onClick={() => { setDropdownOpen(false); navigate('/onboarding'); }} className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition flex items-center gap-2">
                           <span>🌍</span> Exit to Global Directory
@@ -380,10 +317,7 @@ export default function Navbar() {
             )}
 
             <div className="relative" ref={notifRef}>
-              <button 
-                onClick={() => setIsNotificationOpen(!isNotificationOpen)} 
-                className={`flex items-center cursor-pointer hover:border-white border p-1 rounded transition ${isNotificationOpen ? 'border-white bg-white/10' : 'border-transparent'}`}
-              >
+              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className={`flex items-center cursor-pointer hover:border-white border p-1 rounded transition ${isNotificationOpen ? 'border-white bg-white/10' : 'border-transparent'}`}>
                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                  <span className="absolute -top-1 -right-1 bg-[#f3a847] text-slate-900 text-[10px] font-black px-1.5 py-0.5 rounded-full">{globalNotifications.length}</span>
               </button>
@@ -409,13 +343,10 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* TIER 2: AMAZON-STYLE SUB-NAV                              */}
-        {/* ========================================================= */}
+        {/* TIER 2: SUB-NAV */}
         <div className={`flex items-center gap-4 px-4 py-1.5 text-xs sm:text-sm font-semibold overflow-x-auto no-scrollbar border-t ${
           isHome ? 'bg-black/30 text-slate-200 border-white/10' : 'bg-[#232f3e] text-slate-300 border-slate-700'
         }`}>
@@ -427,7 +358,6 @@ export default function Navbar() {
             <>
               <Link to="/" className="hover:text-white shrink-0">Overview</Link>
               <Link to="/onboarding" className="hover:text-white shrink-0">Institute Directory</Link>
-              {userEmail === 'shubhyadu5@gmail.com' && <Link to="/super-admin" className="text-amber-400 hover:text-amber-300 shrink-0">⚡ Approvals</Link>}
             </>
           )}
           {isDashboard && activeRole === 'student' && (
@@ -446,10 +376,10 @@ export default function Navbar() {
           )}
           {isDashboard && activeRole === 'admin' && (
             <>
-              <button onClick={() => navigate('/dashboard?tab=students')} className={`shrink-0 hover:text-white ${currentTab === 'students' || currentTab === 'overview' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>Manage Students</button>
+              <button onClick={() => navigate('/dashboard?tab=groups')} className={`shrink-0 hover:text-white ${currentTab === 'groups' || currentTab === 'overview' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>College Groups</button>
+              <button onClick={() => navigate('/dashboard?tab=students')} className={`shrink-0 hover:text-white ${currentTab === 'students' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>Manage Students</button>
               <button onClick={() => navigate('/dashboard?tab=teachers')} className={`shrink-0 hover:text-white ${currentTab === 'teachers' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>Time-Table & Staff</button>
               <button onClick={() => navigate('/dashboard?tab=results')} className={`shrink-0 hover:text-white ${currentTab === 'results' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>Publish Results</button>
-              <button onClick={() => navigate('/dashboard?tab=notices')} className={`shrink-0 hover:text-white ${currentTab === 'notices' ? 'text-white border-b-2 border-amber-500 pb-0.5' : ''}`}>Announcements</button>
             </>
           )}
         </div>
