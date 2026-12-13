@@ -12,15 +12,53 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
   const collegeName = institute.name;
   const storageKey = `college_groups_user_${collegeId}`;
 
-  // Auth / Role State (Auto-load saved session)
-  const [user, setUser] = useState(() => {
+  // Sync with active Dashboard session (Teacher/Student/Admin) first, then fallback to saved group session
+  const getInitialUser = () => {
     try {
+      const activeRaw = localStorage.getItem("campus_active_session");
+      if (activeRaw) {
+        const sess = JSON.parse(activeRaw);
+        if (String(sess.institute_id) === collegeId && sess.role) {
+          let syncedUser = null;
+          if (sess.role === "teacher" && sess.member_code) {
+            syncedUser = {
+              id: `fac_${String(sess.member_code).trim()}`,
+              name: sess.member_name || "Teacher",
+              rollNo: null,
+              role: "faculty",
+            };
+          } else if (sess.role === "student" && sess.member_code) {
+            syncedUser = {
+              id: `stu_${collegeId}_${String(sess.member_code).trim()}`,
+              name: sess.member_name || "Student",
+              rollNo: String(sess.member_code).trim(),
+              role: "student",
+            };
+          } else if (sess.role === "admin") {
+            syncedUser = {
+              id: `adm_${collegeId}`,
+              name: sess.member_name || "Administrator",
+              rollNo: null,
+              role: "admin",
+            };
+          }
+
+          if (syncedUser) {
+            localStorage.setItem(storageKey, JSON.stringify(syncedUser));
+            return syncedUser;
+          }
+        }
+      }
+
       const saved = localStorage.getItem(storageKey);
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
-  });
+  };
+
+  // Auth / Role State
+  const [user, setUser] = useState(getInitialUser);
 
   const [role, setRole] = useState("student");
   const [studentName, setStudentName] = useState("");
@@ -181,13 +219,14 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
   const handleLogout = () => {
     localStorage.removeItem(storageKey);
+    localStorage.removeItem("campus_active_session");
     setActiveGroup(null);
     setShowGroupInfo(false);
     setSelectedProfile(null);
     setUser(null);
   };
 
-  // 1. Role-based Login Handler
+  // 1. Role-based Login Handler (When opened directly without Dashboard session)
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError("");
@@ -306,7 +345,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     const joinText =
       user.role === "student"
         ? `${user.name} (Roll No: ${user.rollNo}) joined the group`
-        : `${user.name} joined the group`;
+        : `${user.name} (${user.role === "faculty" ? "Teacher" : "Admin"}) joined the group`;
 
     await supabase.from("group_messages").insert({
       group_id: group.id,
@@ -797,7 +836,10 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
             <div className="min-w-0">
               <h1 className="font-bold text-base truncate">{collegeName} Groups</h1>
               <p className="text-xs text-slate-300 truncate">
-                {user.name} {user.rollNo ? `• ${user.rollNo}` : `• ${user.role}`}
+                {user.name}{" "}
+                {user.rollNo
+                  ? `• ${user.rollNo}`
+                  : `• ${user.role === "faculty" ? "Teacher" : "Admin"}`}
               </p>
             </div>
           </div>
@@ -805,7 +847,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
             onClick={handleLogout}
             className="text-xs bg-slate-800 px-3 py-1.5 rounded-lg hover:bg-slate-700 shrink-0"
           >
-            Logout
+            Switch Account
           </button>
         </header>
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import CollegeGroupsHub from '../components/CollegeGroupsHub';
+import BulkStudentImport from '../components/BulkStudentImport';
 
 interface Profile {
   id: string;
@@ -1416,6 +1417,12 @@ export default function Dashboard() {
                             <h3 className="text-2xl font-black text-slate-900">🎓 {selectedAdminClass} — Students ({classSpecificStudents.length})</h3>
                           </div>
                         </div>
+                        <BulkStudentImport
+  instituteId={profile.institute_id}
+  className={selectedAdminClass}
+  onImportSuccess={(newStudents) => setStudents([...students, ...newStudents])}
+/>
+
 
                         <form onSubmit={handleAddStudentToSelectedClass} className="bg-blue-50/70 p-5 rounded-2xl border border-blue-200 space-y-4">
                           <h4 className="text-sm font-extrabold text-blue-950">➕ Add New Student to <span className="underline">{selectedAdminClass}</span></h4>
