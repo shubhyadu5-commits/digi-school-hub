@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import CollegeGroupsHub from '../components/CollegeGroupsHub';
@@ -30,7 +30,6 @@ export default function CampusHome() {
   const [activeModal, setActiveModal] = useState<'admin' | 'teacher' | 'student' | null>(null);
   const [showGroupsHub, setShowGroupsHub] = useState(false);
 
-  // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   const [loginUserOrId, setLoginUserOrId] = useState('');
@@ -40,7 +39,48 @@ export default function CampusHome() {
   const [studentNameInput, setStudentNameInput] = useState('');
   const [studentUniqueIdInput, setStudentUniqueIdInput] = useState('');
 
-  // Listen for Mobile/Desktop App Install Event
+  // Smart Phone Back Button Handling for Modals & Groups Hub
+  const hasPushedSubState = useRef(false);
+
+  useEffect(() => {
+    const isSubViewOpen = showGroupsHub || activeModal !== null;
+    if (isSubViewOpen && !hasPushedSubState.current) {
+      window.history.pushState({ campusSubView: true }, '');
+      hasPushedSubState.current = true;
+    } else if (!isSubViewOpen) {
+      hasPushedSubState.current = false;
+    }
+
+    const handlePopState = () => {
+      if (activeModal !== null) {
+        setActiveModal(null);
+        hasPushedSubState.current = false;
+      } else if (showGroupsHub) {
+        setShowGroupsHub(false);
+        hasPushedSubState.current = false;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [showGroupsHub, activeModal]);
+
+  const closeGroupsHub = () => {
+    if (hasPushedSubState.current) {
+      window.history.back();
+    } else {
+      setShowGroupsHub(false);
+    }
+  };
+
+  const closeActiveModal = () => {
+    if (hasPushedSubState.current) {
+      window.history.back();
+    } else {
+      setActiveModal(null);
+    }
+  };
+
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -164,12 +204,11 @@ export default function CampusHome() {
   if (loading) return <div className="flex justify-center items-center h-screen bg-[#fdfbf7] text-indigo-900 font-extrabold text-xl animate-pulse">Loading Digital Campus...</div>;
   if (!institute) return <div className="text-center py-20 bg-[#fdfbf7] min-h-screen"><h2>Institute Not Found 🏚️</h2></div>;
 
-  // Show College Groups Hub when 4th card is clicked
   if (showGroupsHub) {
     return (
       <CollegeGroupsHub
         institute={institute}
-        onBackToPortal={() => setShowGroupsHub(false)}
+        onBackToPortal={closeGroupsHub}
       />
     );
   }
@@ -177,7 +216,7 @@ export default function CampusHome() {
   return (
     <div className="min-h-screen bg-slate-50 relative overflow-x-hidden font-sans">
 
-      {/* 🏫 CAMPUS HERO SECTION (Dynamic Background) */}
+      {/* CAMPUS HERO SECTION */}
       <div
         className="relative pt-10 pb-28 sm:pt-12 sm:pb-32 px-4 border-b-[6px] border-indigo-950 bg-cover bg-center"
         style={{
@@ -188,11 +227,17 @@ export default function CampusHome() {
       >
         <div className="max-w-6xl mx-auto relative z-10 text-center">
           <div className="flex items-center justify-between mb-4">
+            {/* Circular/Pill Icon Back Button */}
             <button
               onClick={() => navigate('/onboarding')}
-              className="text-white/80 hover:text-white font-bold text-xs sm:text-sm flex items-center gap-1 transition-transform hover:-translate-x-1"
+              className="group inline-flex items-center gap-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-md pl-1.5 pr-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
             >
-              ← Back to Main Gate
+              <span className="w-7 h-7 rounded-full bg-white text-indigo-900 flex items-center justify-center shadow-sm group-hover:-translate-x-0.5 transition-transform">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                </svg>
+              </span>
+              <span>Main Gate</span>
             </button>
 
             {deferredPrompt && (
@@ -231,74 +276,40 @@ export default function CampusHome() {
         </div>
       </div>
 
-      {/* 🚀 INTERACTIVE ROLE CARDS (Mobile Friendly 4-Card Grid) */}
+      {/* INTERACTIVE ROLE CARDS */}
       <div className="max-w-6xl mx-auto px-4 -mt-16 relative z-20">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-
-          {/* 1. STUDENT CARD */}
-          <div
-            onClick={() => setActiveModal('student')}
-            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-blue-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
-          >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-              🎒
-            </div>
+          <div onClick={() => setActiveModal('student')} className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-blue-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">🎒</div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">Student</h3>
             <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Access your classes, marks, and attendance records.</p>
-            <span className="mt-5 text-blue-600 font-extrabold text-xs sm:text-sm bg-blue-50 px-5 py-2.5 rounded-full group-hover:bg-blue-600 group-hover:text-white transition-colors">
-              Enter Portal →
-            </span>
+            <span className="mt-5 text-blue-600 font-extrabold text-xs sm:text-sm bg-blue-50 px-5 py-2.5 rounded-full group-hover:bg-blue-600 group-hover:text-white transition-colors">Enter Portal →</span>
           </div>
 
-          {/* 2. TEACHER CARD */}
-          <div
-            onClick={() => setActiveModal('teacher')}
-            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-emerald-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
-          >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-              👩‍🏫
-            </div>
+          <div onClick={() => setActiveModal('teacher')} className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-emerald-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">👩‍🏫</div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">Faculty</h3>
             <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Manage period attendance, student results & groups.</p>
-            <span className="mt-5 text-emerald-600 font-extrabold text-xs sm:text-sm bg-emerald-50 px-5 py-2.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-              Enter Staff Room →
-            </span>
+            <span className="mt-5 text-emerald-600 font-extrabold text-xs sm:text-sm bg-emerald-50 px-5 py-2.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors">Enter Staff Room →</span>
           </div>
 
-          {/* 3. ADMIN CARD */}
-          <div
-            onClick={handleAdminButtonClick}
-            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-amber-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
-          >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-              💼
-            </div>
+          <div onClick={handleAdminButtonClick} className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-amber-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">💼</div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">Admin</h3>
             <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Control and monitor the entire campus ecosystem.</p>
-            <span className="mt-5 text-amber-600 font-extrabold text-xs sm:text-sm bg-amber-50 px-5 py-2.5 rounded-full group-hover:bg-amber-600 group-hover:text-white transition-colors">
-              Enter Office →
-            </span>
+            <span className="mt-5 text-amber-600 font-extrabold text-xs sm:text-sm bg-amber-50 px-5 py-2.5 rounded-full group-hover:bg-amber-600 group-hover:text-white transition-colors">Enter Office →</span>
           </div>
 
-          {/* 4. COLLEGE GROUPS CARD */}
-          <div
-            onClick={() => setShowGroupsHub(true)}
-            className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-indigo-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center"
-          >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-              💬
-            </div>
+          <div onClick={() => setShowGroupsHub(true)} className="group cursor-pointer bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-200/50 border-2 border-slate-100 hover:border-indigo-400 hover:-translate-y-1.5 transition-all duration-300 flex flex-col items-center text-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner">💬</div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-800">College Groups</h3>
             <p className="text-slate-500 text-xs sm:text-sm mt-2 font-medium">Join class groups for notices, PDFs, notes & discussions.</p>
-            <span className="mt-5 text-indigo-600 font-extrabold text-xs sm:text-sm bg-indigo-50 px-5 py-2.5 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-              Enter Groups →
-            </span>
+            <span className="mt-5 text-indigo-600 font-extrabold text-xs sm:text-sm bg-indigo-50 px-5 py-2.5 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">Enter Groups →</span>
           </div>
-
         </div>
       </div>
 
-      {/* 📖 ABOUT & CONTACT SECTION */}
+      {/* ABOUT & CONTACT SECTION */}
       <div className="max-w-6xl mx-auto mt-12 sm:mt-16 mb-20 px-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
           <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
@@ -327,10 +338,6 @@ export default function CampusHome() {
         </div>
       </div>
 
-      {/* ========================================= */}
-      {/* MODALS (With Google Autofill)             */}
-      {/* ========================================= */}
-
       {/* STUDENT MODAL */}
       {activeModal === 'student' && (
         <div className="fixed inset-0 bg-indigo-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-opacity">
@@ -338,36 +345,14 @@ export default function CampusHome() {
             <div className="text-center mb-6">
               <div className="text-5xl mb-2">🎒</div>
               <h3 className="text-2xl font-black text-slate-800">Hello Student!</h3>
-              <p className="text-xs text-slate-500 font-semibold mt-1">Show your ID to enter.</p>
+              <p className="text-xs text-slate-500 font-semibold mt-1">Enter your ID to continue.</p>
             </div>
             <form onSubmit={handleVerifyStudent} autoComplete="on" className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  name="name"
-                  autoComplete="name"
-                  required
-                  placeholder="Your Full Name"
-                  value={studentNameInput}
-                  onChange={(e) => setStudentNameInput(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
-                />
-              </div>
-              <div>
-                <input
-                  type="text"
-                  name="username"
-                  autoComplete="username"
-                  required
-                  placeholder="Unique ID (e.g. S01001)"
-                  value={studentUniqueIdInput}
-                  onChange={(e) => setStudentUniqueIdInput(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors"
-                />
-              </div>
+              <input type="text" name="name" autoComplete="name" required placeholder="Your Full Name" value={studentNameInput} onChange={(e) => setStudentNameInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
+              <input type="text" name="username" autoComplete="username" required placeholder="Unique ID (e.g. S01001)" value={studentUniqueIdInput} onChange={(e) => setStudentUniqueIdInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-blue-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors" />
               <div className="pt-2 flex flex-col gap-2">
                 <button type="submit" disabled={joining} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-3.5 rounded-xl shadow-md transition-all active:scale-95">{joining ? 'Opening Gates...' : 'Step Inside ✨'}</button>
-                <button type="button" onClick={() => setActiveModal(null)} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Wait, go back</button>
+                <button type="button" onClick={closeActiveModal} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Go Back</button>
               </div>
             </form>
           </div>
@@ -384,33 +369,11 @@ export default function CampusHome() {
               <p className="text-xs text-slate-500 font-semibold mt-1">Ready for the next lecture?</p>
             </div>
             <form onSubmit={handleVerifyTeacher} autoComplete="on" className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  name="username"
-                  autoComplete="username"
-                  required
-                  placeholder="Teacher ID (e.g. TXXXXX)"
-                  value={teacherIdInput}
-                  onChange={(e) => setTeacherIdInput(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors"
-                />
-              </div>
-              <div>
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  placeholder="Password"
-                  value={teacherPassInput}
-                  onChange={(e) => setTeacherPassInput(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
-                />
-              </div>
+              <input type="text" name="username" autoComplete="username" required placeholder="Teacher ID (e.g. TXXXXX)" value={teacherIdInput} onChange={(e) => setTeacherIdInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-mono font-bold text-slate-800 outline-none transition-colors" />
+              <input type="password" name="password" autoComplete="current-password" required placeholder="Password" value={teacherPassInput} onChange={(e) => setTeacherPassInput(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
               <div className="pt-2 flex flex-col gap-2">
                 <button type="submit" disabled={joining} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-md transition-all active:scale-95">{joining ? 'Verifying...' : 'Enter Staff Room 📚'}</button>
-                <button type="button" onClick={() => setActiveModal(null)} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Wait, go back</button>
+                <button type="button" onClick={closeActiveModal} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Go Back</button>
               </div>
             </form>
           </div>
@@ -427,35 +390,13 @@ export default function CampusHome() {
               <p className="text-xs text-slate-500 font-semibold mt-1">Authorized personnel only.</p>
             </div>
             <form onSubmit={handleVerifyAdminCredentials} autoComplete="on" className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  name="username"
-                  autoComplete="username"
-                  required
-                  placeholder={institute.admin_username ? 'Admin Username or ADM-ID' : 'Verification ID (ADM-XXXX)'}
-                  value={loginUserOrId}
-                  onChange={(e) => setLoginUserOrId(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
-                />
-              </div>
+              <input type="text" name="username" autoComplete="username" required placeholder={institute.admin_username ? 'Admin Username or ADM-ID' : 'Verification ID (ADM-XXXX)'} value={loginUserOrId} onChange={(e) => setLoginUserOrId(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
               {institute.admin_username && (
-                <div>
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                    placeholder="Admin Password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors"
-                  />
-                </div>
+                <input type="password" name="password" autoComplete="current-password" required placeholder="Admin Password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-200 focus:border-amber-500 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-colors" />
               )}
               <div className="pt-2 flex flex-col gap-2">
                 <button type="submit" disabled={joining} className="w-full bg-amber-500 hover:bg-amber-600 text-white font-black py-3.5 rounded-xl shadow-md transition-all active:scale-95">{joining ? 'Unlocking...' : 'Open Office 🗝️'}</button>
-                <button type="button" onClick={() => setActiveModal(null)} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Wait, go back</button>
+                <button type="button" onClick={closeActiveModal} className="w-full py-3 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors">Go Back</button>
               </div>
             </form>
           </div>

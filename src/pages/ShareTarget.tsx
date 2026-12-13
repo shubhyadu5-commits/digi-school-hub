@@ -21,7 +21,6 @@ export default function ShareTarget() {
 
   useEffect(() => {
     const loadUserAndGroups = async () => {
-      // Find saved group user session from localStorage
       let foundUser = null;
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -40,7 +39,6 @@ export default function ShareTarget() {
 
       setUserSession(foundUser);
 
-      // Fetch all groups this user has joined
       const { data: memberships } = await supabase
         .from("group_members")
         .select("group_id")
@@ -97,7 +95,7 @@ export default function ShareTarget() {
         <div className="bg-white max-w-sm w-full p-6 rounded-2xl shadow-lg text-center border border-slate-200">
           <h2 className="text-lg font-bold text-slate-900">Login Required</h2>
           <p className="text-xs text-slate-500 mt-2 mb-5">
-            Pehle apne college ke <strong>College Groups</strong> mein ek baar login kar lein, phir seedha share kar sakenge.
+            Please log in to your institution's <strong>College Groups</strong> once to share directly.
           </p>
           <button
             onClick={() => navigate("/onboarding")}
@@ -113,19 +111,29 @@ export default function ShareTarget() {
   return (
     <div className="min-h-screen bg-slate-50 max-w-md mx-auto border-x border-slate-200 flex flex-col">
       <header className="bg-slate-900 text-white px-4 py-4 flex items-center justify-between sticky top-0 z-10">
-        <div>
-          <h1 className="font-bold text-base">Share to Digi Saraswati</h1>
-          <p className="text-xs text-slate-300">Select group to send</p>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate("/onboarding")}
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
+            title="Back"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div>
+            <h1 className="font-bold text-base">Share to Digi Saraswati</h1>
+            <p className="text-xs text-slate-300">Select group to send</p>
+          </div>
         </div>
         <button
           onClick={() => navigate("/onboarding")}
-          className="text-xs bg-slate-800 px-3 py-1.5 rounded-lg"
+          className="text-xs bg-slate-800 px-3 py-1.5 rounded-lg font-semibold"
         >
           Done
         </button>
       </header>
 
-      {/* Shared Content Preview (Editable) */}
       <div className="p-4 bg-white border-b border-slate-200">
         <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1.5">
           Shared Message / Link
@@ -134,16 +142,15 @@ export default function ShareTarget() {
           rows={3}
           value={messageText}
           onChange={(e) => setMessageText(e.target.value)}
-          placeholder="Message likhein..."
+          placeholder="Type a message..."
           className="w-full p-3 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-600"
         />
       </div>
 
-      {/* All Joined Groups List */}
       <div className="flex-1 bg-white divide-y divide-slate-200">
         {groups.length === 0 ? (
           <p className="text-center text-sm text-slate-400 py-12 px-4">
-            Aapne abhi koi group join nahi kiya hai.
+            You have not joined any groups yet.
           </p>
         ) : (
           groups.map((grp) => {

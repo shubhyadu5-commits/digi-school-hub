@@ -12,7 +12,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
   const collegeName = institute.name;
   const storageKey = `college_groups_user_${collegeId}`;
 
-  // Sync with active Dashboard session (Teacher/Student/Admin) first, then fallback to saved group session
+  // Sync with active Dashboard session first, then fallback to saved group session
   const getInitialUser = () => {
     try {
       const activeRaw = localStorage.getItem("campus_active_session");
@@ -93,6 +93,45 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
   const messagesEndRef = useRef(null);
 
+  // Smart Phone Back Button Handling (Profile Modal -> Group Info -> Chat Room -> Group List)
+  const historyDepthRef = useRef(0);
+
+  const pushSubView = () => {
+    window.history.pushState({ groupsSubView: true }, "");
+    historyDepthRef.current += 1;
+  };
+
+  const popSubView = (fallbackFn: () => void) => {
+    if (historyDepthRef.current > 0) {
+      window.history.back();
+    } else {
+      fallbackFn();
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (selectedProfile) {
+        setSelectedProfile(null);
+        historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
+      } else if (showGroupInfo) {
+        setShowGroupInfo(false);
+        historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
+      } else if (activeGroup) {
+        setActiveGroup(null);
+        historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [selectedProfile, showGroupInfo, activeGroup]);
+
+  const openChatGroup = (grp) => {
+    pushSubView();
+    setActiveGroup(grp);
+  };
+
   // Load blocked users list for current user
   useEffect(() => {
     if (!user) return;
@@ -117,6 +156,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
   // Open User Profile on Name Click
   const openUserProfile = async (targetId: string, targetName: string, targetRole: string, knownRollNo?: string) => {
+    pushSubView();
     setSelectedProfile({
       id: targetId,
       name: targetName,
@@ -204,7 +244,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     });
     setUserReportReason("");
     setUserReportMode(false);
-    setUserReportMsg("Report admin ko bhej di gayi hai.");
+    setUserReportMsg("Report has been sent to the admin.");
   };
 
   const appendMessageUnique = (msg) => {
@@ -226,7 +266,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     setUser(null);
   };
 
-  // 1. Role-based Login Handler (When opened directly without Dashboard session)
+  // 1. Role-based Login Handler
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError("");
@@ -235,7 +275,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     try {
       if (role === "student") {
         if (!studentName.trim() || !rollNumber.trim()) {
-          setAuthError("Apna Name aur Roll Number dono bharein.");
+          setAuthError("Please enter both your Name and Roll Number.");
           setLoadingAuth(false);
           return;
         }
@@ -247,7 +287,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
         });
       } else if (role === "faculty") {
         if (!staffId.trim() || !password.trim()) {
-          setAuthError("Teacher ID aur Password dono bharein.");
+          setAuthError("Please enter both Teacher ID and Password.");
           setLoadingAuth(false);
           return;
         }
@@ -260,7 +300,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
           .maybeSingle();
 
         if (error || !data) {
-          setAuthError("Galat Teacher ID ya Password.");
+          setAuthError("Invalid Teacher ID or Password.");
           setLoadingAuth(false);
           return;
         }
@@ -272,7 +312,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
         });
       } else if (role === "admin") {
         if (!staffId.trim()) {
-          setAuthError("Admin ID bharein.");
+          setAuthError("Please enter your Admin ID.");
           setLoadingAuth(false);
           return;
         }
@@ -281,12 +321,12 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
             (staffId.trim() !== institute.admin_username && staffId.trim() !== institute.admin_code) ||
             password !== institute.admin_password
           ) {
-            setAuthError("Galat Admin ID ya Password.");
+            setAuthError("Invalid Admin ID or Password.");
             setLoadingAuth(false);
             return;
           }
         } else if (staffId.trim() !== institute.admin_code) {
-          setAuthError("Galat Admin ID.");
+          setAuthError("Invalid Admin ID.");
           setLoadingAuth(false);
           return;
         }
@@ -298,7 +338,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
         });
       }
     } catch {
-      setAuthError("Login mein dikkat aayi, dobara try karein.");
+      setAuthError("Login failed. Please try again.");
     }
     setLoadingAuth(false);
   };
@@ -357,10 +397,10 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     });
 
     setJoinedGroupIds((prev) => new Set([...prev, group.id]));
-    setActiveGroup(group);
+    openChatGroup(group);
   };
 
-  // 4. Load Messages & Realtime Subscription (INSERT + DELETE)
+  // 4. Load Messages & Realtime Subscription
   useEffect(() => {
     if (!activeGroup) return;
 
@@ -441,7 +481,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
   // 5b. Delete Own Message
   const handleDeleteMessage = async (msgId) => {
-    if (!window.confirm("Kya aap ye message delete karna chahte hain?")) return;
+    if (!window.confirm("Are you sure you want to delete this message?")) return;
     const { error } = await supabase
       .from("group_messages")
       .delete()
@@ -506,6 +546,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
   // 7. Open Group Info / Profile Drawer
   const openGroupProfile = async () => {
+    pushSubView();
     setShowGroupInfo(true);
     setShowReportBox(false);
     setReportSuccess("");
@@ -559,7 +600,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
       reason: reportReason.trim(),
     });
     setReportReason("");
-    setReportSuccess("Report admin ko bhej di gayi hai.");
+    setReportSuccess("Report has been sent to the admin.");
     setShowReportBox(false);
   };
 
@@ -571,7 +612,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
 
     return (
       <div
-        onClick={() => setSelectedProfile(null)}
+        onClick={() => popSubView(() => setSelectedProfile(null))}
         className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
       >
         <div
@@ -645,7 +686,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
                 rows={2}
                 value={userReportReason}
                 onChange={(e) => setUserReportReason(e.target.value)}
-                placeholder="Report ka reason likhein..."
+                placeholder="Enter reason for reporting..."
                 className="w-full p-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-red-500"
               />
               <button
@@ -679,7 +720,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
               </div>
             )}
             <button
-              onClick={() => setSelectedProfile(null)}
+              onClick={() => popSubView(() => setSelectedProfile(null))}
               className="w-full py-2.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
             >
               Close
@@ -697,13 +738,19 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
         <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
           <button
             onClick={onBackToPortal}
-            className="text-sm text-slate-500 hover:text-slate-800 mb-3"
+            className="group inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 pl-1.5 pr-3.5 py-1.5 rounded-full text-xs font-bold mb-4 transition cursor-pointer"
           >
-            ← Back to {collegeName}
+            <span className="w-6 h-6 rounded-full bg-white text-slate-800 flex items-center justify-center shadow-xs group-hover:-translate-x-0.5 transition-transform">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+              </svg>
+            </span>
+            <span>Back to {collegeName}</span>
           </button>
+
           <h2 className="text-xl font-bold text-slate-900">Enter College Groups</h2>
           <p className="text-sm text-slate-500 mb-5">
-            Apna role select karein aur details fill karein (sirf ek baar)
+            Select your role and enter your details (one-time setup)
           </p>
 
           <div className="grid grid-cols-3 gap-2 mb-5">
@@ -825,13 +872,15 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     return (
       <div className="min-h-screen bg-slate-50 max-w-md mx-auto border-x border-slate-200 flex flex-col">
         <header className="bg-slate-900 text-white px-4 py-4 flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={onBackToPortal}
-              className="text-slate-300 hover:text-white text-sm font-bold px-1"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition shrink-0 cursor-pointer"
               title="Back to Campus"
             >
-              ←
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+              </svg>
             </button>
             <div className="min-w-0">
               <h1 className="font-bold text-base truncate">{collegeName} Groups</h1>
@@ -854,7 +903,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
         <div className="divide-y divide-slate-200 bg-white flex-1">
           {groups.length === 0 ? (
             <p className="text-center text-sm text-slate-400 py-12">
-              Abhi koi group create nahi hua hai.
+              No groups have been created yet.
             </p>
           ) : (
             groups.map((grp) => {
@@ -862,7 +911,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
               return (
                 <div
                   key={grp.id}
-                  onClick={() => isJoined && setActiveGroup(grp)}
+                  onClick={() => isJoined && openChatGroup(grp)}
                   className={`flex items-center justify-between px-4 py-3.5 ${
                     isJoined ? "cursor-pointer hover:bg-slate-50" : ""
                   }`}
@@ -885,7 +934,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGroup(grp);
+                        openChatGroup(grp);
                       }}
                       className="px-3.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 rounded-full shrink-0"
                     >
@@ -917,10 +966,13 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
       <div className="min-h-screen bg-slate-50 max-w-md mx-auto border-x border-slate-200 flex flex-col">
         <header className="bg-slate-900 text-white px-4 py-3.5 flex items-center gap-3 sticky top-0">
           <button
-            onClick={() => setShowGroupInfo(false)}
-            className="text-sm font-medium text-slate-200"
+            onClick={() => popSubView(() => setShowGroupInfo(false))}
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition shrink-0 cursor-pointer"
+            title="Back to Chat"
           >
-            ← Back
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
           </button>
           <h2 className="font-semibold text-base">Group Info</h2>
         </header>
@@ -989,7 +1041,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
                 rows={2}
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                placeholder="Report ka reason likhein..."
+                placeholder="Enter reason for reporting..."
                 className="w-full p-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-red-500"
               />
               <button
@@ -1026,10 +1078,13 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
     <div className="h-screen bg-slate-100 max-w-md mx-auto border-x border-slate-200 flex flex-col">
       <header className="bg-slate-900 text-white px-3 py-3 flex items-center gap-3 sticky top-0 z-10">
         <button
-          onClick={() => setActiveGroup(null)}
-          className="px-2 py-1 text-sm text-slate-200 hover:text-white"
+          onClick={() => popSubView(() => setActiveGroup(null))}
+          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition shrink-0 cursor-pointer"
+          title="Back to Groups"
         >
-          ←
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+          </svg>
         </button>
         <div
           onClick={openGroupProfile}
@@ -1141,7 +1196,7 @@ export default function CollegeGroupsHub({ institute, onBackToPortal }: CollegeG
           type="text"
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
-          placeholder="Message likhein..."
+          placeholder="Type a message..."
           className="flex-1 px-3.5 py-2 bg-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
 

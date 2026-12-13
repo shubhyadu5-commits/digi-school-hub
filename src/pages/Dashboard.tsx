@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import CollegeGroupsHub from '../components/CollegeGroupsHub';
@@ -31,7 +31,13 @@ interface ScheduleSlot {
   subject_name: string;
 }
 
-const PERIOD_COLUMNS = [
+interface PeriodColumn {
+  key: string;
+  label: string;
+  isLunch?: boolean;
+}
+
+const DEFAULT_PERIOD_COLUMNS: PeriodColumn[] = [
   { key: 'Period 1 (09:00 - 09:45)', label: 'Period 1 (09:00 - 09:45)' },
   { key: 'Period 2 (09:45 - 10:30)', label: 'Period 2 (09:45 - 10:30)' },
   { key: 'Period 3 (10:30 - 11:15)', label: 'Period 3 (10:30 - 11:15)' },
@@ -88,11 +94,17 @@ export default function Dashboard() {
   const [studentRankInput, setStudentRankInput] = useState<string>('1st');
   const [savingMarksheet, setSavingMarksheet] = useState(false);
 
+  // Editable Time-Table Timings State
+  const [periodColumns, setPeriodColumns] = useState<PeriodColumn[]>(DEFAULT_PERIOD_COLUMNS);
+  const [showTimingsModal, setShowTimingsModal] = useState(false);
+  const [draftPeriodColumns, setDraftPeriodColumns] = useState<PeriodColumn[]>(DEFAULT_PERIOD_COLUMNS);
+  const [savingTimings, setSavingTimings] = useState(false);
+
   const [schedules, setSchedules] = useState<ScheduleSlot[]>([]);
-  const [editingCell, setEditingCell] = useState<{ className: string; periodKey: string } | null>(null);
+  const [editingCell, setEditingCell] = useState<{ className: string; periodKey: string; periodLabel: string } | null>(null);
   const [cellTeacherId, setCellTeacherId] = useState<string>('');
   const [cellSubject, setCellSubject] = useState<string>('');
-  const [activeClickedPeriod, setActiveClickedPeriod] = useState<{ className: string; periodKey: string; subjectName: string; teacherId: string; } | null>(null);
+  const [activeClickedPeriod, setActiveClickedPeriod] = useState<{ className: string; periodKey: string; periodLabel: string; subjectName: string; teacherId: string; } | null>(null);
 
   const [teachers, setTeachers] = useState<any[]>([]);
   const [tName, setTName] = useState('');
@@ -115,7 +127,50 @@ export default function Dashboard() {
   const [historyFilterClass, setHistoryFilterClass] = useState<string>('');
   const [historyFilterLecture, setHistoryFilterLecture] = useState<string>('');
 
-  // Resolve default active tab per role (no stacked "All" scroll)
+  // Smart Phone Back Button Handling for Inner Views & Modals
+  const subViewDepthRef = useRef(0);
+
+  const pushSubView = () => {
+    window.history.pushState({ dashboardSubView: true }, '');
+    subViewDepthRef.current += 1;
+  };
+
+  const popSubView = (fallbackFn: () => void) => {
+    if (subViewDepthRef.current > 0) {
+      window.history.back();
+    } else {
+      fallbackFn();
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (showTimingsModal) {
+        setShowTimingsModal(false);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      } else if (editingCell) {
+        setEditingCell(null);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      } else if (selectedResultStudent) {
+        setSelectedResultStudent(null);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      } else if (selectedResultClass) {
+        setSelectedResultClass(null);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      } else if (selectedAdminClass) {
+        setSelectedAdminClass(null);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      } else if (activeClickedPeriod) {
+        setActiveClickedPeriod(null);
+        subViewDepthRef.current = Math.max(0, subViewDepthRef.current - 1);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [showTimingsModal, editingCell, selectedResultStudent, selectedResultClass, selectedAdminClass, activeClickedPeriod]);
+
+  // Resolve default active tab per role
   const activeNavTab = useMemo(() => {
     if (rawTab && rawTab !== 'overview') return rawTab;
     if (profile?.role === 'admin') return 'groups';
@@ -177,6 +232,28 @@ export default function Dashboard() {
       const { data: aData } = await supabase.from('campus_attendance').select('*').eq('institute_id', finalProfile.institute_id).order('attendance_date', { ascending: false });
       const { data: schedData } = await supabase.from('campus_schedules').select('*').eq('institute_id', finalProfile.institute_id);
 
+      // Load custom period timings from campus_schedules (__PERIOD_TIMINGS__) or localStorage
+      if (schedData) {
+        const timingRows = schedData.filter((s: any) => s.class_name === '__PERIOD_TIMINGS__');
+        const normalSchedules = schedData.filter((s: any) => s.class_name !== '__PERIOD_TIMINGS__');
+        setSchedules(normalSchedules);
+
+        if (timingRows.length > 0) {
+          const customMap = new Map(timingRows.map((r: any) => [r.lecture_time, r.subject_name]));
+          setPeriodColumns(
+            DEFAULT_PERIOD_COLUMNS.map(col => ({
+              ...col,
+              label: (customMap.get(col.key) as string) || col.label
+            }))
+          );
+        } else {
+          try {
+            const localSaved = localStorage.getItem(`period_timings_${finalProfile.institute_id}`);
+            if (localSaved) setPeriodColumns(JSON.parse(localSaved));
+          } catch {}
+        }
+      }
+
       // Load College Groups & Reports for Admin
       if (finalProfile.role === 'admin') {
         const { data: gData } = await supabase
@@ -201,7 +278,6 @@ export default function Dashboard() {
       if (cData) setClassList(cData);
       if (tData) setTeachers(tData);
       if (aData) setAttendanceRecords(aData);
-      if (schedData) setSchedules(schedData);
 
       if (sData) {
         setStudents(sData);
@@ -215,6 +291,44 @@ export default function Dashboard() {
 
     loadDashboard();
   }, [navigate]);
+
+  // Save Editable Period Timings
+  const handleSavePeriodTimings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    setSavingTimings(true);
+
+    const cleaned = draftPeriodColumns.map((col, idx) => ({
+      ...col,
+      label: col.label.trim() || DEFAULT_PERIOD_COLUMNS[idx].label
+    }));
+
+    // Save locally immediately
+    localStorage.setItem(`period_timings_${profile.institute_id}`, JSON.stringify(cleaned));
+
+    // Sync to Supabase campus_schedules under __PERIOD_TIMINGS__
+    await supabase
+      .from('campus_schedules')
+      .delete()
+      .eq('institute_id', profile.institute_id)
+      .eq('class_name', '__PERIOD_TIMINGS__');
+
+    const payload = cleaned.map(col => ({
+      institute_id: profile.institute_id,
+      teacher_unique_id: 'SYSTEM',
+      teacher_name: 'TIMING',
+      class_name: '__PERIOD_TIMINGS__',
+      lecture_time: col.key,
+      subject_name: col.label
+    }));
+
+    await supabase.from('campus_schedules').insert(payload);
+
+    setPeriodColumns(cleaned);
+    setSavingTimings(false);
+    popSubView(() => setShowTimingsModal(false));
+    alert('✅ Time-Table timings updated successfully!');
+  };
 
   // Admin: Create College Group
   const handleCreateCollegeGroup = async (e: React.FormEvent) => {
@@ -236,13 +350,13 @@ export default function Dashboard() {
       setCollegeGroups([data[0], ...collegeGroups]);
       setNewGroupName('');
       setNewGroupDesc('');
-      alert(`✅ Group "${data[0].name}" created! Students ab isko join kar sakte hain.`);
+      alert(`✅ Group "${data[0].name}" created! Students can now join it.`);
     }
   };
 
   // Admin: Delete College Group
   const handleDeleteCollegeGroup = async (groupId: string) => {
-    if (!window.confirm('Kya aap is group aur uski saari chats ko delete karna chahte hain?')) return;
+    if (!window.confirm('Are you sure you want to delete this group and all its chats?')) return;
     const { error } = await supabase.from('college_groups').delete().eq('id', groupId);
     if (!error) {
       setCollegeGroups(collegeGroups.filter(g => g.id !== groupId));
@@ -323,8 +437,9 @@ export default function Dashboard() {
     document.body.removeChild(link);
   };
 
-  const handleAdminClickCell = (className: string, periodKey: string, existingSlot?: ScheduleSlot) => {
-    setEditingCell({ className, periodKey });
+  const handleAdminClickCell = (className: string, periodKey: string, periodLabel: string, existingSlot?: ScheduleSlot) => {
+    pushSubView();
+    setEditingCell({ className, periodKey, periodLabel });
     setCellTeacherId(existingSlot?.teacher_unique_id || (teachers[0]?.unique_id ?? 'T1'));
     setCellSubject(existingSlot?.subject_name || '');
   };
@@ -344,7 +459,8 @@ export default function Dashboard() {
     if (error) { alert('Error saving slot: ' + error.message); }
     else if (data) {
       const remaining = schedules.filter(s => !(s.class_name === editingCell.className && s.lecture_time === editingCell.periodKey));
-      setSchedules([...remaining, data[0]]); setEditingCell(null);
+      setSchedules([...remaining, data[0]]);
+      popSubView(() => setEditingCell(null));
     }
   };
 
@@ -352,10 +468,10 @@ export default function Dashboard() {
     if (!profile || !editingCell) return;
     await supabase.from('campus_schedules').delete().eq('institute_id', profile.institute_id).eq('class_name', editingCell.className).eq('lecture_time', editingCell.periodKey);
     setSchedules(schedules.filter(s => !(s.class_name === editingCell.className && s.lecture_time === editingCell.periodKey)));
-    setEditingCell(null);
+    popSubView(() => setEditingCell(null));
   };
 
-  const activeLectureLabel = activeClickedPeriod ? `${activeClickedPeriod.periodKey} - ${activeClickedPeriod.subjectName}` : 'General Lecture';
+  const activeLectureLabel = activeClickedPeriod ? `${activeClickedPeriod.periodLabel} - ${activeClickedPeriod.subjectName}` : 'General Lecture';
 
   const handleSelectAttendanceLocal = (stu: any, status: 'P' | 'A') => {
     if (!profile || !activeClickedPeriod) return;
@@ -409,7 +525,9 @@ export default function Dashboard() {
   };
 
   const handleOpenStudentMarksheet = (stu: any) => {
-    setSelectedResultStudent(stu); setStudentRankInput(stu.position || '1st');
+    pushSubView();
+    setSelectedResultStudent(stu);
+    setStudentRankInput(stu.position || '1st');
     if (Array.isArray(stu.subject_marks) && stu.subject_marks.length > 0) {
       const existing = stu.subject_marks.map((r: any) => ({ subject: r.subject || '', marks: r.marks !== undefined ? String(r.marks) : '', maxMarks: r.maxMarks !== undefined ? String(r.maxMarks) : '100' }));
       while (existing.length < 6) { existing.push({ subject: '', marks: '', maxMarks: '100' }); }
@@ -525,7 +643,7 @@ export default function Dashboard() {
 
   const handleDeleteClass = async (e: React.MouseEvent, className: string) => {
     e.stopPropagation();
-    const confirmDelete = window.confirm(`Kya aap sach mein "${className}" ko delete karna chahte hain?`);
+    const confirmDelete = window.confirm(`Are you sure you want to delete "${className}"?`);
     if (!confirmDelete || !profile) return;
     const { error } = await supabase.from('campus_classes').delete().eq('institute_id', profile.institute_id).eq('class_name', className);
     if (error) alert('Error deleting class: ' + error.message);
@@ -577,6 +695,22 @@ export default function Dashboard() {
     await supabase.from('campus_students').delete().eq('id', id); setStudents(students.filter(s => s.id !== id));
   };
 
+  // Reusable Circular Icon Back Button
+  const renderBackButton = (label: string, onClick: () => void, colorClass = 'bg-blue-50 hover:bg-blue-100 text-blue-700') => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group inline-flex items-center gap-2 ${colorClass} pl-1.5 pr-4 py-1.5 rounded-full text-xs font-extrabold mb-3 shadow-2xs transition cursor-pointer`}
+    >
+      <span className="w-6 h-6 rounded-full bg-white text-slate-800 flex items-center justify-center shadow-xs group-hover:-translate-x-0.5 transition-transform">
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+        </svg>
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+
   const renderMasterTimeTableGrid = (mode: 'admin' | 'teacher') => {
     return (
       <div className="bg-[#0b0d13] text-white p-5 sm:p-8 rounded-3xl shadow-2xl border border-slate-800">
@@ -592,6 +726,21 @@ export default function Dashboard() {
                 : `Logged in as ${profile?.member_name}. Click on any highlighted period below to mark attendance!`}
             </p>
           </div>
+
+          {mode === 'admin' && (
+            <button
+              type="button"
+              onClick={() => {
+                pushSubView();
+                setDraftPeriodColumns(periodColumns.map(c => ({ ...c })));
+                setShowTimingsModal(true);
+              }}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-md transition flex items-center gap-2 shrink-0 cursor-pointer"
+            >
+              <span>✏️</span>
+              <span>Edit Timings</span>
+            </button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -599,7 +748,7 @@ export default function Dashboard() {
             <thead>
               <tr className="border-b border-slate-800 text-slate-300 font-semibold">
                 <th className="py-4 px-4 min-w-[140px]">Class / Section</th>
-                {PERIOD_COLUMNS.map(col => (
+                {periodColumns.map(col => (
                   <th key={col.key} className="py-4 px-4 min-w-[155px]">{col.label}</th>
                 ))}
               </tr>
@@ -614,7 +763,7 @@ export default function Dashboard() {
                       <div className="text-[11px] text-slate-400 font-normal mt-0.5">({classStudentCount} Students)</div>
                     </td>
 
-                    {PERIOD_COLUMNS.map(col => {
+                    {periodColumns.map(col => {
                       if (col.isLunch) {
                         const lunchText = LUNCH_LETTERS[rowIdx] || 'BREAK';
                         return <td key={col.key} className="py-5 px-4 font-black text-white tracking-widest select-none">{lunchText}</td>;
@@ -629,8 +778,8 @@ export default function Dashboard() {
                           <td key={col.key} className="py-4 px-4">
                             <button
                               type="button"
-                              onClick={() => handleAdminClickCell(clsName, col.key, slot)}
-                              className={`w-full text-left py-2.5 px-3 rounded-xl border transition ${
+                              onClick={() => handleAdminClickCell(clsName, col.key, col.label, slot)}
+                              className={`w-full text-left py-2.5 px-3 rounded-xl border transition cursor-pointer ${
                                 slot
                                   ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100 font-semibold'
                                   : 'bg-slate-900/40 hover:bg-slate-800/60 border-dashed border-slate-800 text-slate-500 text-xs'
@@ -648,7 +797,8 @@ export default function Dashboard() {
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveClickedPeriod({ className: clsName, periodKey: col.key, subjectName: slot.subject_name, teacherId: slot.teacher_unique_id });
+                                if (!activeClickedPeriod) pushSubView();
+                                setActiveClickedPeriod({ className: clsName, periodKey: col.key, periodLabel: col.label, subjectName: slot.subject_name, teacherId: slot.teacher_unique_id });
                                 setTimeout(() => { document.getElementById('live-attendance-sheet')?.scrollIntoView({ behavior: 'smooth' }); }, 100);
                               }}
                               className={`w-full text-left py-2.5 px-3 rounded-xl transition cursor-pointer ${
@@ -668,10 +818,11 @@ export default function Dashboard() {
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveClickedPeriod({ className: clsName, periodKey: col.key, subjectName: 'General', teacherId: profile?.member_code || 'T1' });
+                                if (!activeClickedPeriod) pushSubView();
+                                setActiveClickedPeriod({ className: clsName, periodKey: col.key, periodLabel: col.label, subjectName: 'General', teacherId: profile?.member_code || 'T1' });
                                 setTimeout(() => { document.getElementById('live-attendance-sheet')?.scrollIntoView({ behavior: 'smooth' }); }, 100);
                               }}
-                              className="w-full text-left py-2 px-3 rounded-xl text-slate-600 hover:text-slate-300 hover:bg-slate-900 transition text-xs"
+                              className="w-full text-left py-2 px-3 rounded-xl text-slate-600 hover:text-slate-300 hover:bg-slate-900 transition text-xs cursor-pointer"
                             >
                               Free (Click to take)
                             </button>
@@ -686,16 +837,85 @@ export default function Dashboard() {
           </table>
         </div>
 
+        {/* EDIT PERIOD TIMINGS MODAL */}
+        {mode === 'admin' && showTimingsModal && (
+          <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+            <div className="bg-white text-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border-t-4 border-indigo-600 max-h-[85vh] overflow-y-auto">
+              <div className="flex justify-between items-center mb-4 pb-3 border-b">
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">🕒 Edit Time-Table Timings</h3>
+                  <p className="text-xs text-slate-500">Customize Period names and Lunch Break timings.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => popSubView(() => setShowTimingsModal(false))}
+                  className="text-slate-400 hover:text-slate-700 font-bold text-xl cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+
+              <form onSubmit={handleSavePeriodTimings} className="space-y-3">
+                {draftPeriodColumns.map((col, idx) => (
+                  <div key={col.key}>
+                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                      {col.isLunch ? 'Lunch Break Timing' : `Column ${idx < 3 ? idx + 1 : idx} Header`}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={col.label}
+                      onChange={(e) => {
+                        const updated = [...draftPeriodColumns];
+                        updated[idx] = { ...updated[idx], label: e.target.value };
+                        setDraftPeriodColumns(updated);
+                      }}
+                      className="w-full border border-slate-300 focus:border-indigo-600 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+                    />
+                  </div>
+                ))}
+
+                <div className="flex justify-between items-center pt-4 border-t mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setDraftPeriodColumns(DEFAULT_PERIOD_COLUMNS.map(c => ({ ...c })))}
+                    className="text-xs font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                  >
+                    Reset to Default
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => popSubView(() => setShowTimingsModal(false))}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingTimings}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md cursor-pointer disabled:opacity-60"
+                    >
+                      {savingTimings ? 'Saving...' : '💾 Save Timings'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ASSIGN TEACHER & SUBJECT MODAL */}
         {mode === 'admin' && editingCell && (
           <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
             <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border-t-4 border-indigo-600">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-black text-slate-900">🗓️ Assign Teacher & Subject</h3>
-                <button onClick={() => setEditingCell(null)} className="text-slate-400 hover:text-slate-700 font-bold text-xl">×</button>
+                <button onClick={() => popSubView(() => setEditingCell(null))} className="text-slate-400 hover:text-slate-700 font-bold text-xl">×</button>
               </div>
               <div className="mb-4 p-3 bg-indigo-50 rounded-xl border border-indigo-100 text-xs">
                 <p><strong>Class:</strong> {editingCell.className}</p>
-                <p className="mt-0.5"><strong>Period:</strong> {editingCell.periodKey}</p>
+                <p className="mt-0.5"><strong>Period:</strong> {editingCell.periodLabel}</p>
               </div>
               <form onSubmit={handleSaveTimeTableCell} className="space-y-4">
                 <div>
@@ -715,7 +935,7 @@ export default function Dashboard() {
                 <div className="flex justify-between items-center pt-2">
                   <button type="button" onClick={handleClearTimeTableCell} className="text-xs font-bold text-red-600 hover:underline">🗑️ Clear Slot</button>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => setEditingCell(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="button" onClick={() => popSubView(() => setEditingCell(null))} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
                     <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md">💾 Save Cell</button>
                   </div>
                 </div>
@@ -742,7 +962,15 @@ export default function Dashboard() {
               {allClassOptions.map((clsName, idx) => {
                 const count = students.filter(s => s.class_name === clsName).length;
                 return (
-                  <div key={idx} onClick={() => { setSelectedResultClass(clsName); setSelectedResultStudent(null); }} className="cursor-pointer group p-5 rounded-2xl border-2 border-slate-200 hover:border-indigo-600 bg-gradient-to-br from-white to-slate-50 hover:to-indigo-50/40 shadow-2xs hover:shadow-md transition flex flex-col justify-between">
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      pushSubView();
+                      setSelectedResultClass(clsName);
+                      setSelectedResultStudent(null);
+                    }}
+                    className="cursor-pointer group p-5 rounded-2xl border-2 border-slate-200 hover:border-indigo-600 bg-gradient-to-br from-white to-slate-50 hover:to-indigo-50/40 shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                  >
                     <div>
                       <div className="flex justify-between items-center">
                         <span className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-900 font-black flex items-center justify-center text-sm">📊</span>
@@ -764,7 +992,7 @@ export default function Dashboard() {
         {selectedResultClass && !selectedResultStudent && (
           <div className="space-y-6">
             <div>
-              <button onClick={() => setSelectedResultClass(null)} className="text-xs font-extrabold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-1.5 rounded-full mb-3 inline-flex items-center gap-1 transition">← Back to Class Selection</button>
+              {renderBackButton('Back to Class Selection', () => popSubView(() => setSelectedResultClass(null)), 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700')}
               <h2 className="text-2xl font-black text-slate-900">👨‍🎓 Select Student from <span className="text-indigo-700">{selectedResultClass}</span></h2>
             </div>
             {classStudentsForResult.length === 0 ? (
@@ -801,7 +1029,7 @@ export default function Dashboard() {
           <form onSubmit={handleSaveStudentMarksheet} className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b">
               <div>
-                <button type="button" onClick={() => setSelectedResultStudent(null)} className="text-xs font-extrabold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-1.5 rounded-full mb-2 inline-flex items-center gap-1 transition">← Back to {selectedResultClass} Students List</button>
+                {renderBackButton(`Back to ${selectedResultClass} Students`, () => popSubView(() => setSelectedResultStudent(null)), 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700')}
                 <h2 className="text-2xl font-black text-slate-900">📝 6-Subject Result Marksheet — <span className="text-indigo-700">{selectedResultStudent.name}</span></h2>
                 <p className="text-xs text-slate-500 mt-0.5">ID: <strong className="font-mono text-slate-800">{selectedResultStudent.unique_id || selectedResultStudent.roll_number}</strong> &nbsp;|&nbsp; Class: <strong>{selectedResultStudent.class_name}</strong></p>
               </div>
@@ -897,7 +1125,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-[calc(100vh-64px)] flex flex-col md:flex-row bg-[#eef4fb]">
 
-      {/* 📱 MOBILE TOP COMPACT HEADER */}
+      {/* MOBILE TOP COMPACT HEADER */}
       <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30 shadow-xs flex items-center justify-between">
         <div className="min-w-0">
           <p className="font-black text-sm text-blue-950 truncate">{profile?.institute_name}</p>
@@ -921,7 +1149,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 💻 DESKTOP LEFT SIDEBAR */}
+      {/* DESKTOP LEFT SIDEBAR */}
       <aside className="w-64 bg-white border-r border-slate-200 p-6 flex-col justify-between hidden md:flex shrink-0">
         <div>
           <div className="mb-6 p-4 bg-blue-950 text-white rounded-2xl shadow-sm">
@@ -973,7 +1201,7 @@ export default function Dashboard() {
         </button>
       </aside>
 
-      {/* MAIN CONTENT AREA (Extra bottom padding on mobile for Bottom Tab Bar) */}
+      {/* MAIN CONTENT AREA */}
       <main className="flex-1 p-4 sm:p-8 pb-24 md:pb-8 overflow-y-auto relative">
         <div className="max-w-6xl mx-auto">
 
@@ -1155,10 +1383,10 @@ export default function Dashboard() {
                       <div id="live-attendance-sheet" className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border-2 border-emerald-600 space-y-6">
                         <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b pb-4 gap-4">
                           <div>
-                            <span className="text-xs font-extrabold uppercase bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full">📋 Live Period Attendance Register Opened</span>
-                            <h2 className="text-2xl font-black text-slate-900 mt-2">{activeClickedPeriod.className} — <span className="text-emerald-700">{activeClickedPeriod.subjectName}</span></h2>
+                            {renderBackButton('Close Attendance Sheet', () => popSubView(() => setActiveClickedPeriod(null)), 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800')}
+                            <h2 className="text-2xl font-black text-slate-900 mt-1">{activeClickedPeriod.className} — <span className="text-emerald-700">{activeClickedPeriod.subjectName}</span></h2>
                             <p className="text-xs text-slate-600 mt-1">
-                              <strong>Time Slot:</strong> {activeClickedPeriod.periodKey} &nbsp;|&nbsp; <strong>Total Students:</strong>{' '}
+                              <strong>Time Slot:</strong> {activeClickedPeriod.periodLabel} &nbsp;|&nbsp; <strong>Total Students:</strong>{' '}
                               <span className="bg-blue-900 text-white font-extrabold px-2.5 py-0.5 rounded-full">{clickedClassStudents.length} Students</span>
                             </p>
                           </div>
@@ -1237,7 +1465,7 @@ export default function Dashboard() {
                         <button onClick={handleExportToExcelMatrix} disabled={matrixData.length === 0} className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-5 py-3 rounded-lg shadow-md flex items-center gap-2 transition disabled:opacity-50">📥 Export Spreadsheet (.CSV)</button>
                       </div>
                       {teacherLogs.length === 0 ? (
-                        <p className="text-sm text-slate-400 py-8 text-center font-bold">Aapne abhi tak koi attendance save nahi ki hai.</p>
+                        <p className="text-sm text-slate-400 py-8 text-center font-bold">You have not saved any attendance records yet.</p>
                       ) : (
                         <>
                           <div className="flex flex-wrap gap-4 mb-4">
@@ -1305,7 +1533,7 @@ export default function Dashboard() {
                     <div>
                       <span className="text-xs font-extrabold uppercase text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">💬 Campus Communities</span>
                       <h3 className="text-xl font-black text-slate-900 mt-2">Manage College Groups</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Yahan se official notices, class notes aur discussion ke liye groups banayein.</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Create groups here for official notices, class notes, and campus discussions.</p>
                     </div>
 
                     <form onSubmit={handleCreateCollegeGroup} className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100">
@@ -1331,7 +1559,7 @@ export default function Dashboard() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {collegeGroups.length === 0 ? (
-                        <p className="text-sm text-slate-400 col-span-full text-center py-6">Abhi koi group create nahi hua hai.</p>
+                        <p className="text-sm text-slate-400 col-span-full text-center py-6">No groups have been created yet.</p>
                       ) : (
                         collegeGroups.map(grp => (
                           <div key={grp.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center justify-between gap-3">
@@ -1391,7 +1619,14 @@ export default function Dashboard() {
                           {allClassOptions.map((clsName, idx) => {
                             const count = students.filter(s => s.class_name === clsName).length;
                             return (
-                              <div key={idx} onClick={() => setSelectedAdminClass(clsName)} className="cursor-pointer group relative p-5 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-gradient-to-br from-white to-slate-50 hover:to-blue-50/40 shadow-2xs hover:shadow-md transition flex flex-col justify-between">
+                              <div
+                                key={idx}
+                                onClick={() => {
+                                  pushSubView();
+                                  setSelectedAdminClass(clsName);
+                                }}
+                                className="cursor-pointer group relative p-5 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-gradient-to-br from-white to-slate-50 hover:to-blue-50/40 shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                              >
                                 <button onClick={(e) => handleDeleteClass(e, clsName)} className="absolute top-3 right-3 text-red-600 bg-red-100 hover:bg-red-200 px-2 py-0.5 rounded-lg transition text-lg font-black" title="Delete Class">✖</button>
                                 <div>
                                   <div className="flex justify-between items-start gap-2">
@@ -1413,16 +1648,16 @@ export default function Dashboard() {
                       <div className="space-y-6">
                         <div className="flex justify-between items-center pb-4 border-b">
                           <div>
-                            <button onClick={() => setSelectedAdminClass(null)} className="text-xs font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3.5 py-1.5 rounded-full mb-2 inline-flex items-center gap-1">← Back to All Classes</button>
+                            {renderBackButton('Back to All Classes', () => popSubView(() => setSelectedAdminClass(null)), 'bg-blue-50 hover:bg-blue-100 text-blue-700')}
                             <h3 className="text-2xl font-black text-slate-900">🎓 {selectedAdminClass} — Students ({classSpecificStudents.length})</h3>
                           </div>
                         </div>
-                        <BulkStudentImport
-  instituteId={profile.institute_id}
-  className={selectedAdminClass}
-  onImportSuccess={(newStudents) => setStudents([...students, ...newStudents])}
-/>
 
+                        <BulkStudentImport
+                          instituteId={profile.institute_id}
+                          className={selectedAdminClass}
+                          onImportSuccess={(newStudents) => setStudents([...students, ...newStudents])}
+                        />
 
                         <form onSubmit={handleAddStudentToSelectedClass} className="bg-blue-50/70 p-5 rounded-2xl border border-blue-200 space-y-4">
                           <h4 className="text-sm font-extrabold text-blue-950">➕ Add New Student to <span className="underline">{selectedAdminClass}</span></h4>
@@ -1585,7 +1820,7 @@ export default function Dashboard() {
         </div>
       </main>
 
-      {/* 📱 MOBILE FIXED BOTTOM TAB BAR (Native App Navigation) */}
+      {/* MOBILE FIXED BOTTOM TAB BAR */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <div
           className="grid gap-1 max-w-md mx-auto"

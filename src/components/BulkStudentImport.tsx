@@ -53,10 +53,9 @@ export default function BulkStudentImport({
     h === 'registrationno' ||
     h === 'studentid';
 
-  // Insert helper
   const insertStudentsToDB = async (records: any[]) => {
     if (records.length === 0) {
-      alert('ℹ️ Add karne ke liye koi student select nahi hai.');
+      alert('ℹ️ No students selected to import.');
       setPendingImport(null);
       setSelectedDupIndices([]);
       return;
@@ -76,18 +75,16 @@ export default function BulkStudentImport({
       alert('❌ Import Error: ' + error.message);
     } else if (inserted) {
       onImportSuccess(inserted);
-      alert(`✅ ${inserted.length} students successfully "${className}" mein import ho gaye!`);
+      alert(`✅ ${inserted.length} student(s) successfully imported into "${className}"!`);
     }
   };
 
-  // Toggle individual duplicate student
   const toggleDuplicate = (index: number) => {
     setSelectedDupIndices((prev) =>
       prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
     );
   };
 
-  // Select / Deselect all duplicates
   const toggleAllDuplicates = () => {
     if (!pendingImport) return;
     if (selectedDupIndices.length === pendingImport.duplicates.length) {
@@ -97,7 +94,6 @@ export default function BulkStudentImport({
     }
   };
 
-  // Confirm import (New + Selected Duplicates)
   const handleConfirmImport = () => {
     if (!pendingImport) return;
     const chosenDuplicates = pendingImport.duplicates.filter((_, idx) =>
@@ -106,7 +102,6 @@ export default function BulkStudentImport({
     insertStudentsToDB([...pendingImport.newStudents, ...chosenDuplicates]);
   };
 
-  // 1. Download Sample Excel Template
   const handleDownloadSample = () => {
     const sampleData = [
       { Name: 'Rahul Verma', 'Roll Number': '2501660100001', Section: 'A', Rank: '1st' },
@@ -118,7 +113,6 @@ export default function BulkStudentImport({
     XLSX.writeFile(workbook, `${className}_Students_Template.xlsx`);
   };
 
-  // 2. Smart Read Excel / CSV & Check Duplicates
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -136,7 +130,7 @@ export default function BulkStudentImport({
       const rawRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
       if (rawRows.length === 0) {
-        alert('❌ Excel file khali hai!');
+        alert('❌ The uploaded Excel file is empty.');
         setImporting(false);
         e.target.value = '';
         return;
@@ -179,7 +173,7 @@ export default function BulkStudentImport({
 
       if (headerRowIndex === -1) {
         alert(
-          '❌ File mein Name aur Roll Number wale columns detect nahi hue. Check karein ki heading mein "Name" aur "Roll" likha ho.'
+          '❌ Could not detect Name and Roll Number columns. Please ensure your headers include "Name" and "Roll".'
         );
         setImporting(false);
         e.target.value = '';
@@ -244,13 +238,12 @@ export default function BulkStudentImport({
       }
 
       if (newStudents.length === 0 && duplicates.length === 0) {
-        alert('❌ Columns mil gaye lekin koi valid student data nahi mila.');
+        alert('❌ Columns were detected, but no valid student records were found.');
         setImporting(false);
         e.target.value = '';
         return;
       }
 
-      // Duplicates mile toh Popup Modal dikhayein
       if (duplicates.length > 0) {
         setPendingImport({ newStudents, duplicates });
         setImporting(false);
@@ -258,10 +251,9 @@ export default function BulkStudentImport({
         return;
       }
 
-      // Koi duplicate nahi → seedha insert
       await insertStudentsToDB(newStudents);
     } catch (err: any) {
-      alert('❌ File read karne mein dikkat aayi: ' + (err.message || 'Invalid file'));
+      alert('❌ Failed to read file: ' + (err.message || 'Invalid file format'));
       setImporting(false);
     }
 
@@ -279,7 +271,7 @@ export default function BulkStudentImport({
             📊 Bulk Import Students (Excel / CSV)
           </h4>
           <p className="text-xs text-emerald-700 mt-0.5">
-            Koi bhi Excel/CSV sheet upload karein — ye <strong>Name</strong> aur <strong>Roll Number</strong> khud utha lega aur duplicates check karega.
+            Upload any Excel or CSV sheet — <strong>Name</strong> and <strong>Roll Number</strong> are automatically detected with duplicate checking.
           </p>
         </div>
 
@@ -287,7 +279,7 @@ export default function BulkStudentImport({
           <button
             type="button"
             onClick={handleDownloadSample}
-            className="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold py-2 px-3.5 rounded-xl text-xs transition"
+            className="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold py-2 px-3.5 rounded-xl text-xs transition cursor-pointer"
           >
             📥 Sample Excel
           </button>
@@ -305,18 +297,17 @@ export default function BulkStudentImport({
         </div>
       </div>
 
-      {/* DUPLICATE STUDENTS POPUP MODAL */}
+      {/* Duplicate Students Confirmation Modal */}
       {pendingImport && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
-            {/* Modal Header */}
             <div className="p-5 bg-amber-50 border-b border-amber-200 flex items-start justify-between gap-3">
               <div>
                 <h4 className="text-base font-black text-amber-950">
-                  ⚠️ {pendingImport.duplicates.length} Duplicate Student(s) Mile!
+                  ⚠️ {pendingImport.duplicates.length} Duplicate Student(s) Found
                 </h4>
                 <p className="text-xs text-amber-800 mt-1">
-                  <strong>{pendingImport.newStudents.length}</strong> naye students ready hain. Niche diye gaye duplicates by default ignore honge — agar kisi ko add karna ho toh uske samne tick karein.
+                  <strong>{pendingImport.newStudents.length}</strong> new student(s) are ready to import. Duplicates below are ignored by default — check any student you still want to add.
                 </p>
               </div>
               <button
@@ -325,13 +316,12 @@ export default function BulkStudentImport({
                   setPendingImport(null);
                   setSelectedDupIndices([]);
                 }}
-                className="text-slate-500 hover:text-slate-800 font-bold text-lg px-1"
+                className="text-slate-500 hover:text-slate-800 font-bold text-lg px-1 cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            {/* Select All Bar */}
             <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
               <span className="font-bold text-slate-600">
                 Duplicate List ({selectedDupIndices.length} / {pendingImport.duplicates.length} selected)
@@ -339,7 +329,7 @@ export default function BulkStudentImport({
               <button
                 type="button"
                 onClick={toggleAllDuplicates}
-                className="text-indigo-600 hover:underline font-bold"
+                className="text-indigo-600 hover:underline font-bold cursor-pointer"
               >
                 {selectedDupIndices.length === pendingImport.duplicates.length
                   ? 'Deselect All'
@@ -347,7 +337,6 @@ export default function BulkStudentImport({
               </button>
             </div>
 
-            {/* Scrollable Duplicate List with Checkboxes */}
             <div className="p-4 overflow-y-auto flex-1 space-y-2">
               {pendingImport.duplicates.map((stu, idx) => {
                 const isChecked = selectedDupIndices.includes(idx);
@@ -386,7 +375,6 @@ export default function BulkStudentImport({
               })}
             </div>
 
-            {/* Modal Footer Buttons */}
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-end gap-2">
               <button
                 type="button"
@@ -395,7 +383,7 @@ export default function BulkStudentImport({
                   setPendingImport(null);
                   setSelectedDupIndices([]);
                 }}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer"
               >
                 Cancel
               </button>
@@ -403,7 +391,7 @@ export default function BulkStudentImport({
                 type="button"
                 disabled={importing || totalToImport === 0}
                 onClick={handleConfirmImport}
-                className="px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-sm transition"
+                className="px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-sm transition cursor-pointer"
               >
                 {importing
                   ? 'Importing...'
